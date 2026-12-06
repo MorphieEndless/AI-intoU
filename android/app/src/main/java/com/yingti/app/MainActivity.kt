@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
                             AppScreen.DASHBOARD -> {
                                 DashboardScreen(
                                     state = bridge,
-                                    server = connectionConfig.normalizedBaseUrl,
+                                    server = connectionConfig.displayBaseUrlOrNull,
                                     darkTheme = darkTheme,
                                     devMode = false,
                                     onToggleTheme = {
@@ -422,7 +422,7 @@ class MainActivity : ComponentActivity() {
                             )
                             AppScreen.ADMIN -> AdminScreen(
                                 api = accountSession,
-                                serverUrl = connectionConfig.normalizedBaseUrl,
+                                serverUrl = connectionConfig.displayBaseUrlOrNull.orEmpty(),
                                 onBack = { screen = AppScreen.SETTINGS },
                                 onCopy = ::copyToClipboard,
                             )

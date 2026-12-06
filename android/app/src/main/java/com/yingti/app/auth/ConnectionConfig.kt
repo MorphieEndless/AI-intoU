@@ -14,6 +14,8 @@ data class ConnectionConfig(
     val relayPath: String = DEFAULT_RELAY_PATH,
 ) {
     val normalizedBaseUrl: String get() = normalizeBaseUrl(serverBaseUrl)
+    /** Like [normalizedBaseUrl] but never throws: null when blank or invalid. For display only. */
+    val displayBaseUrlOrNull: String? get() = runCatching { normalizedBaseUrl }.getOrNull()
     val mcpUrl: String get() = resolveHttpPath(normalizedBaseUrl, mcpPath)
     val websocketUrl: String get() = resolveWebSocketPath(normalizedBaseUrl, relayPath)
     val usesCleartext: Boolean get() = normalizedBaseUrl.startsWith("http://")

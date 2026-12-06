@@ -2,6 +2,7 @@ package com.yingti.app.auth
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,5 +83,19 @@ class ConnectionConfigTest {
     @Test fun shortDateKeepsTheDayOnly() {
         assertEquals("2026-10-08", shortDate("2026-10-08T01:02:03.456+00:00"))
         assertEquals("", shortDate(null))
+    }
+
+    @Test fun displayBaseUrlOrNullNeverThrows() {
+        assertNull(ConnectionConfig(serverBaseUrl = "").displayBaseUrlOrNull)
+        assertNull(ConnectionConfig(serverBaseUrl = "   ").displayBaseUrlOrNull)
+        assertNull(ConnectionConfig(serverBaseUrl = "https://example.com?token=bad").displayBaseUrlOrNull)
+        assertNull(ConnectionConfig(serverBaseUrl = "https://example.com#frag").displayBaseUrlOrNull)
+        assertEquals("https://example.com", ConnectionConfig(serverBaseUrl = "example.com/").displayBaseUrlOrNull)
+        assertEquals("http://example.com:8420/bridge",
+            ConnectionConfig(serverBaseUrl = "http://example.com:8420/bridge/").displayBaseUrlOrNull)
+        // semantics of normalizedBaseUrl are unchanged: blank still throws
+        assertThrows(IllegalArgumentException::class.java) {
+            ConnectionConfig(serverBaseUrl = "").normalizedBaseUrl
+        }
     }
 }

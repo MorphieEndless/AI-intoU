@@ -82,7 +82,7 @@ private val vibDescriptions = mapOf(
 @Composable
 fun DashboardScreen(
     state: BridgeState,
-    server: String,
+    server: String?,
     darkTheme: Boolean,
     devMode: Boolean,
     onToggleTheme: () -> Unit,
@@ -124,7 +124,7 @@ fun DashboardScreen(
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
                     }
                     Text(
-                        server.removePrefix("https://"),
+                        server?.takeIf { it.isNotBlank() }?.removePrefix("https://") ?: "未连接服务器",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                         maxLines = 1,
