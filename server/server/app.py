@@ -101,7 +101,9 @@ def _get_ip(request: Request) -> str:
 #
 # Implements the MCP Streamable HTTP transport spec:
 #   - POST: JSON-RPC requests from client
-#   - GET: SSE stream for server-to-client notifications (kept open)
+#   - GET: 405 on purpose — there is no server-initiated SSE stream.
+#     RikkaHub/Kelivo treat 405 as "GET stream unsupported" and keep using
+#     POST; never 404 — Kelivo reads 404 as session expired → reconnect loop.
 #   - Mcp-Session-Id header for session tracking
 #   - Authless mode for claude.ai connector, Bearer token for Claude Desktop
 # ════════════════════════════════════════════════════════════════════════
@@ -240,30 +242,12 @@ async def mcp_sse_endpoint(request: Request):
     """
     MCP Streamable HTTP endpoint (GET).
 
-    Opens an SSE stream for server-to-client notifications.
-    We don't currently use server-initiated notifications,
-    so this just stays open to satisfy the spec.
+    Intentionally 405: there is no server-initiated SSE stream. Clients that
+    probe GET to detect transport support read 405 as "GET unsupported" and
+    stay on POST; answering 404 instead would be read as a lost session and
+    trigger reconnect loops.
     """
-    from starlette.responses import StreamingResponse
-
-    async def event_stream():
-        # Send a keep-alive comment, then hold the connection open
-        yield ": connected\n\n"
-        try:
-            while True:
-                await asyncio.sleep(30)
-                yield ": keepalive\n\n"
-        except asyncio.CancelledError:
-            pass
-
-    return StreamingResponse(
-        event_stream(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-        },
-    )
+    return Response(status_code=405, headers={"Allow": "POST"})
 
 
 def _jsonrpc_result(req_id, result):

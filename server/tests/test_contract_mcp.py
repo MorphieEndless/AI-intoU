@@ -73,6 +73,22 @@ def test_unauthenticated_initialize_rejected(client):
     assert r.status_code == 401
 
 
+def test_get_mcp_is_a_deliberate_405(client):
+    """No server-initiated SSE stream: GET /mcp says 405 + Allow: POST.
+
+    Clients probing for a GET stream read 405 as unsupported and stay on
+    POST; a 404 would be read as a lost session and trigger reconnect loops.
+    """
+    r = client.get("/mcp")
+    assert r.status_code == 405
+    assert r.headers["allow"] == "POST"
+
+    # Authenticated or not makes no difference — this is transport shape.
+    r = client.get("/mcp", headers=AUTH)
+    assert r.status_code == 405
+    assert r.headers["allow"] == "POST"
+
+
 def test_notification_gets_bare_202(client):
     r = client.post("/mcp", json={"jsonrpc": "2.0",
                                   "method": "notifications/initialized"})
