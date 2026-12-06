@@ -82,7 +82,10 @@ def _fresh_rate_limits():
     def reset():
         ip_tracker._failures.clear()
         ip_tracker._bans.clear()
+        ip_tracker._last_sweep = 0.0
         rate_limiter._windows.clear()
+        rate_limiter._periods.clear()
+        rate_limiter._last_sweep = 0.0
 
     reset()
     yield

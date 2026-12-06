@@ -11,6 +11,7 @@ import asyncio
 
 from fastapi import HTTPException, Request
 
+from app.core.client_ip import resolve_client_ip
 from app.core.rate_limit import ip_tracker, rate_limiter
 from app.core.security import Principal, describe_credential, extract_bearer, resolve_principal
 from app.db import session_scope
@@ -23,10 +24,11 @@ WRONG_KIND_HINTS = {
 
 
 def client_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Client IP for rate limiting — XFF honoured from trusted proxies only."""
+    return resolve_client_ip(
+        request.client.host if request.client else None,
+        request.headers,
+    )
 
 
 async def resolve(request: Request) -> Principal | None:

@@ -26,7 +26,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import accounts_router, admin_router
-from app.api.deps import require
+from app.api.deps import client_ip, require
 from app.config import removed_settings_present
 from app.core.security import describe_credential, extract_bearer, resolve_credential, resolve_principal
 from app.domain.identity import IdentityError
@@ -89,13 +89,6 @@ app.include_router(admin_router)
 app.include_router(pattern_router)
 
 
-def _get_ip(request: Request) -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
-
-
 # ════════════════════════════════════════════════════════════════════════
 # MCP Endpoint — Streamable HTTP (JSON-RPC over POST + GET)
 #
@@ -134,7 +127,7 @@ async def mcp_endpoint(request: Request):
     Accepts JSON-RPC requests, routes tool calls to the authenticated
     user's phone via the session registry.
     """
-    ip = _get_ip(request)
+    ip = client_ip(request)
 
     if await ip_tracker.is_banned(ip):
         return JSONResponse({"error": "Temporarily banned"}, status_code=429)
@@ -407,7 +400,7 @@ class _FastAPIWSWrapper:
 
     @property
     def transport(self):
-        return self  # duck typing for _get_ip fallback
+        return self  # duck typing so peername lookups still work
 
     def get_extra_info(self, key):
         if key == "peername" and self._ws.client:

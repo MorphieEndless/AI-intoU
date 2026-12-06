@@ -11,6 +11,8 @@ import asyncio
 import logging
 from collections import defaultdict
 
+from app.core.client_ip import resolve_client_ip
+
 from . import config
 from .auth import ip_tracker
 
@@ -31,7 +33,7 @@ async def check_ws_ip_limit(ip: str) -> str | None:
         return "Temporarily banned"
 
     async with ws_lock:
-        if ws_count_by_ip[ip] >= config.MAX_WS_PER_IP:
+        if ws_count_by_ip.get(ip, 0) >= config.MAX_WS_PER_IP:
             return "Too many connections from this IP"
         ws_count_by_ip[ip] += 1
 
@@ -41,13 +43,13 @@ async def check_ws_ip_limit(ip: str) -> str | None:
 async def release_ws_ip_slot(ip: str):
     """Decrement the connection counter for an IP when a WebSocket disconnects."""
     async with ws_lock:
-        ws_count_by_ip[ip] = max(0, ws_count_by_ip[ip] - 1)
+        remaining = ws_count_by_ip.get(ip, 0) - 1
+        if remaining <= 0:
+            ws_count_by_ip.pop(ip, None)
+        else:
+            ws_count_by_ip[ip] = remaining
 
 
 def get_ip_from_headers(host: str | None, headers: dict | None = None) -> str:
-    """Extract real IP, checking X-Forwarded-For for reverse proxy setups."""
-    if headers:
-        forwarded = headers.get("X-Forwarded-For", headers.get("x-forwarded-for", ""))
-        if forwarded:
-            return forwarded.split(",")[0].strip()
-    return host or "unknown"
+    """Extract real IP, honouring X-Forwarded-For from trusted proxies only."""
+    return resolve_client_ip(host, headers)

@@ -10,6 +10,9 @@ services:
       - sb_data:/data
     env_file:
       - .env
+    environment:
+      # 宿主机反代经 Docker 网桥网关转发进容器，需信任该网段；可在 .env 覆盖
+      SB_TRUSTED_PROXIES: "${SB_TRUSTED_PROXIES:-127.0.0.1,::1,172.16.0.0/12}"
     restart: unless-stopped
 
 volumes:

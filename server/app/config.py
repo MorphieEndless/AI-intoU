@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     MAX_WS_PER_IP: int = 3
     BAN_THRESHOLD: int = 20
     BAN_DURATION_MINUTES: int = 30
+    # Comma-separated IPs/CIDRs of reverse proxies allowed to set
+    # X-Forwarded-For. Anyone else sending the header is ignored.
+    TRUSTED_PROXIES: str = "127.0.0.1,::1"
 
     # ── Safety ──────────────────────────────────────────────────────────
     HEARTBEAT_INTERVAL: float = 2.0
@@ -96,6 +99,13 @@ def validate(target: Settings | None = None) -> None:
         )
     if not 0 < s.PORT < 65536:
         raise RuntimeError(f"SB_PORT must be 1-65535, got {s.PORT}")
+    from app.core.client_ip import trusted_networks  # lazy: no import cycle
+    try:
+        trusted_networks(s.TRUSTED_PROXIES)
+    except ValueError as exc:
+        raise RuntimeError(
+            f"SB_TRUSTED_PROXIES must be comma-separated IPs or CIDRs: {exc}"
+        ) from exc
 
 
 # Variables that used to mean something and are now ignored. Kept here so
