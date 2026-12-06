@@ -273,3 +273,91 @@ def test_waveform_library_survives_the_migration(legacy_env):
         assert s.scalar(select(func.count()).select_from(LibraryImport)) == 1
         # the library's owner id still resolves to the migrated owner account
         assert s.get(User, "u1").is_admin == 1
+
+
+# ── 0004: users.token_version (session invalidation on password change) ─────
+
+def test_0003_database_gains_token_version_on_upgrade(tmp_path):
+    """Existing rows at revision 0003 must get token_version=1, keeping the
+    sessions issued after the upgrade (tv=1) valid."""
+    from alembic import command
+    from app.db import alembic_config, upgrade_to_head
+
+    db = str(tmp_path / "at-0003.db")
+    command.upgrade(alembic_config(db), "0003_invites")
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, is_admin, is_active,"
+        " created_at) VALUES ('u1','morphie','h',1,1,'2026-01-01T00:00:00+00:00')")
+    conn.commit()
+    assert "token_version" not in {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+    conn.close()
+
+    upgrade_to_head(db)
+    conn = sqlite3.connect(db)
+    row = conn.execute("SELECT token_version FROM users WHERE id='u1'").fetchone()
+    conn.close()
+    assert row == (1,)
+
+
+def test_upgrade_is_a_noop_when_token_version_already_exists(tmp_path):
+    """A DB at 0003 that somehow already carries the column must upgrade
+    without an error (idempotent ADD COLUMN)."""
+    from alembic import command
+    from app.db import alembic_config, current_revision, upgrade_to_head
+
+    db = str(tmp_path / "already.db")
+    command.upgrade(alembic_config(db), "0003_invites")
+    conn = sqlite3.connect(db)
+    conn.execute("ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1")
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, is_admin, is_active,"
+        " created_at) VALUES ('u1','morphie','h',1,1,'2026-01-01T00:00:00+00:00')")
+    conn.commit()
+    conn.close()
+
+    upgrade_to_head(db)
+    assert current_revision(db) != "0003_invites"
+    conn = sqlite3.connect(db)
+    assert conn.execute("SELECT token_version FROM users WHERE id='u1'").fetchone() == (1,)
+    conn.close()
+
+
+def test_startup_hook_adds_token_version_to_a_0003_database(tmp_path):
+    """The real startup path (prepare_database), not just upgrade_to_head."""
+    from alembic import command
+    from app.db import alembic_config, current_revision
+    from app.infra.legacy_migration import prepare_database
+
+    db = str(tmp_path / "at-0003.db")
+    command.upgrade(alembic_config(db), "0003_invites")
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, is_admin, is_active,"
+        " created_at) VALUES ('u1','morphie','h',1,1,'2026-01-01T00:00:00+00:00')")
+    conn.commit()
+    conn.close()
+
+    assert prepare_database(db, str(tmp_path / "patterns")) is None  # not a legacy file
+    assert current_revision(db) == "0004_user_token_version"
+    conn = sqlite3.connect(db)
+    row = conn.execute("SELECT token_version FROM users WHERE id='u1'").fetchone()
+    conn.close()
+    assert row == (1,)
+
+
+def test_startup_hook_migrates_legacy_file_with_token_version(legacy_env):
+    """A pre-multiuser file goes through prepare_database and every user
+    ends up with token_version=1."""
+    from app.infra.legacy_migration import prepare_database
+
+    db, patterns = legacy_env
+    summary = prepare_database(str(db), str(patterns))
+    assert summary is not None and summary["users"] == 2
+
+    conn = sqlite3.connect(db)
+    total = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    migrated = conn.execute("SELECT COUNT(*) FROM users WHERE token_version = 1").fetchone()[0]
+    conn.close()
+    assert total == summary["users"] == 2
+    assert migrated == total

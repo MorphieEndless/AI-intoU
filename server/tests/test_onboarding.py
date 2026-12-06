@@ -189,6 +189,61 @@ def test_change_own_password(client, member):
     login(client, member["username"], "another-secret")
 
 
+def test_password_change_kills_the_old_session_keeps_api_tokens(client, member, mint):
+    agent = mint(member["user_id"], "agent")
+    phone = mint(member["user_id"], "phone")
+    h = bearer(member["session"])
+
+    r = client.post("/api/me/password", headers=h,
+                    json={"old_password": PASSWORD, "new_password": "another-secret"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["ok"] is True and body["revoked_tokens"] == 0
+
+    # the session the request was made with is dead; the fresh one works
+    assert client.get("/api/me", headers=h).status_code == 401
+    assert client.get("/api/me", headers=bearer(body["token"])).status_code == 200
+
+    # API tokens are not sessions — nothing was asked to revoke them
+    assert mcp_call(client, agent).status_code == 200
+    ctx, ws, reply = ws_auth(client, phone)
+    try:
+        assert reply["type"] == "auth_ok"
+    finally:
+        ctx.__exit__(None, None, None)
+
+
+def test_password_change_with_revoke_kicks_phone_and_kills_tokens(client, member, mint):
+    agent = mint(member["user_id"], "agent")
+    phone = mint(member["user_id"], "phone")
+    ctx, ws, reply = ws_auth(client, phone)
+    try:
+        assert reply["type"] == "auth_ok"
+
+        r = client.post("/api/me/password", headers=bearer(member["session"]),
+                        json={"old_password": PASSWORD,
+                              "new_password": "another-secret",
+                              "revoke_tokens": True})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["revoked_tokens"] == 2
+
+        # the connected phone is kicked with an emergency stop first
+        seen, code = drain_until_closed(ws)
+        assert code == 4001
+        assert any(m.get("type") == "stop" and m.get("emergency") for m in seen)
+    finally:
+        ctx.__exit__(None, None, None)
+
+    assert mcp_call(client, agent).status_code == 401
+    ctx, ws, reply = ws_auth(client, phone)
+    try:
+        assert reply["type"] == "auth_error"
+    finally:
+        ctx.__exit__(None, None, None)
+    assert client.get("/api/me", headers=bearer(body["token"])).status_code == 200
+
+
 # ════════════════════════════════════════════════════════════════════════
 # Token API
 # ════════════════════════════════════════════════════════════════════════
@@ -435,6 +490,39 @@ def test_admin_password_reset(client, owner, member):
     assert r.status_code == 404
     r = client.post("/api/admin/users/nope/active", headers=h, json={"is_active": False})
     assert r.status_code == 404
+
+
+def test_admin_password_reset_revokes_sessions_and_tokens(client, owner, member, mint):
+    agent = mint(member["user_id"], "agent")
+    phone = new_token(client, member["session"], "phone", "relay")["token"]
+    ctx, ws, reply = ws_auth(client, phone)
+    try:
+        assert reply["type"] == "auth_ok"
+
+        h = bearer(owner["session"])
+        r = client.post(f"/api/admin/users/{member['user_id']}/password",
+                        headers=h, json={"password": "a-brand-new-one"})
+        assert r.status_code == 200 and r.json()["revoked_tokens"] == 2
+
+        # the member's connected phone is kicked (emergency stop, then 4001)
+        seen, code = drain_until_closed(ws)
+        assert code == 4001
+        assert any(m.get("type") == "stop" for m in seen)
+    finally:
+        ctx.__exit__(None, None, None)
+
+    # every credential the member held is dead
+    assert client.get("/api/me", headers=bearer(member["session"])).status_code == 401
+    assert mcp_call(client, agent).status_code == 401
+    ctx, ws, reply = ws_auth(client, phone)
+    try:
+        assert reply["type"] == "auth_error"
+    finally:
+        ctx.__exit__(None, None, None)
+
+    # the owner's own session is untouched; the member can log in fresh
+    assert client.get("/api/me", headers=bearer(owner["session"])).status_code == 200
+    login(client, member["username"], "a-brand-new-one")
 
 
 def test_demoted_owner_loses_admin_immediately(client, owner):

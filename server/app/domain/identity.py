@@ -143,10 +143,15 @@ def set_password(
     username: str | None = None,
     user_id: str | None = None,
 ) -> User:
-    """Owner-driven password reset (no e-mail flow by design — see §4)."""
+    """Set a new password — owner resets and self-service changes alike.
+
+    Bumping `token_version` kills every session issued before the change:
+    the JWT's "tv" claim no longer matches (§4, no e-mail flow by design).
+    """
     _validate_password(password)
     user = require_user(session, username=username, user_id=user_id)
     user.password_hash = hash_password(password)
+    user.token_version = (user.token_version or 1) + 1
     session.flush()
     return user
 
@@ -256,6 +261,17 @@ def revoke_token(session, user: User, identifier: str) -> tuple[ApiToken, bool]:
     row.revoked_at = utcnow_iso()
     session.flush()
     return row, True
+
+
+def revoke_all_tokens(session, user: User) -> int:
+    """Revoke every live API token the user owns. Returns how many changed."""
+    count = 0
+    for row in list_tokens(session, user):
+        if row.revoked_at is None:
+            row.revoked_at = utcnow_iso()
+            count += 1
+    session.flush()
+    return count
 
 
 def token_state(row: ApiToken) -> str:

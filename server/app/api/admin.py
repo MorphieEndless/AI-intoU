@@ -6,7 +6,7 @@ Endpoints (session credential of an active owner account)
   DELETE /api/admin/invites/{id}           revoke an invite
   GET    /api/admin/users                  list accounts with online state
   POST   /api/admin/users/{id}/active      enable / disable (disable kicks the phone)
-  POST   /api/admin/users/{id}/password    reset a password (no e-mail flow, §4)
+  POST   /api/admin/users/{id}/password    reset a password (revokes tokens + kicks the phone)
 """
 from __future__ import annotations
 
@@ -19,7 +19,10 @@ from pydantic import ValidationError
 from app.api.accounts import _say
 from app.api.deps import json_body, require_admin
 from app.db import session_scope
-from app.domain.identity import IdentityError, list_tokens, list_users, set_active, set_password, token_state
+from app.domain.identity import (
+    IdentityError, list_tokens, list_users, revoke_all_tokens,
+    set_active, set_password, token_state,
+)
 from app.domain.invites import InviteError, create_invite, list_invites, revoke_invite
 from app.infra.session_registry import registry
 from app.models import Invite, User
@@ -165,15 +168,18 @@ async def post_user_password(user_id: str, request: Request):
 
     def _reset():
         with session_scope() as s:
-            if s.get(User, user_id) is None:
+            user = s.get(User, user_id)
+            if user is None:
                 raise LookupError
             set_password(s, req.password, user_id=user_id)
+            return revoke_all_tokens(s, user)
 
     try:
-        await asyncio.to_thread(_reset)
+        revoked = await asyncio.to_thread(_reset)
     except LookupError:
         raise HTTPException(404, "找不到这个账号") from None
     except IdentityError as exc:
         raise HTTPException(400, _say(exc)) from None
+    await registry.disconnect(user_id, reason="Password reset")
     log.info("Password reset for %s by %s", user_id[:8], principal.username)
-    return {"ok": True}
+    return {"ok": True, "revoked_tokens": revoked}

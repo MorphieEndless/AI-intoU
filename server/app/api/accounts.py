@@ -4,7 +4,7 @@ Endpoints
   POST   /auth/register        invite code (or open registration) → session
   POST   /auth/login           username + password → session
   GET    /api/me               who am I, am I the owner, is my phone online
-  POST   /api/me/password      change my own password
+  POST   /api/me/password      change my own password (optionally revoke all tokens)
   GET    /api/tokens           my tokens (never the plaintext)
   POST   /api/tokens           mint an agent / phone token (plaintext once)
   DELETE /api/tokens/{id}      revoke; a phone using it is disconnected
@@ -33,6 +33,7 @@ from app.domain.identity import (
     get_user,
     list_tokens,
     mint_token,
+    revoke_all_tokens,
     revoke_token,
     set_password,
     token_state,
@@ -91,7 +92,8 @@ def _session_response(user) -> dict:
     return SessionResponse(
         user_id=user.id,
         username=user.username,
-        token=issue_session_token(user.id, user.username),
+        token=issue_session_token(user.id, user.username,
+                                  token_version=user.token_version),
         expires_in_hours=settings.SESSION_TOKEN_TTL_HOURS,
         is_admin=bool(user.is_admin),
     ).model_dump()
@@ -197,18 +199,24 @@ async def change_password(request: Request):
         with session_scope() as s:
             user = get_user(s, user_id=principal.user_id)
             if user is None or not verify_password(user, req.old_password):
-                return False
+                return None
             set_password(s, req.new_password, user_id=user.id)
-            return True
+            revoked = revoke_all_tokens(s, user) if req.revoke_tokens else 0
+            # A fresh session minted at the new token_version keeps the
+            # caller logged in while every older session dies.
+            return _session_response(user), revoked
 
     try:
-        ok = await asyncio.to_thread(_change)
+        result = await asyncio.to_thread(_change)
     except IdentityError as exc:
         raise HTTPException(400, _say(exc)) from None
-    if not ok:
+    if result is None:
         await ip_tracker.record_failure(ip)
         raise HTTPException(403, "原密码不正确")
-    return {"ok": True}
+    response, revoked = result
+    if req.revoke_tokens:
+        await registry.disconnect(principal.user_id, reason="Password changed")
+    return {"ok": True, **response, "revoked_tokens": revoked}
 
 
 # ════════════════════════════════════════════════════════════════════════

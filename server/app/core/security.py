@@ -64,6 +64,7 @@ class Principal:
     token_id: str | None = None
     label: str = ""  # token name, or username for sessions — logs only
     username: str = ""
+    token_version: int | None = None  # sessions only: user.token_version at issue
 
     @property
     def is_session(self) -> bool:
@@ -143,6 +144,7 @@ def issue_session_token(
     user_id: str,
     username: str,
     *,
+    token_version: int = 1,
     ttl_hours: int | None = None,
     now: datetime | None = None,
 ) -> str:
@@ -154,6 +156,7 @@ def issue_session_token(
         "username": username,
         "typ": SESSION_TOKEN_TYPE,
         "scopes": list(SCOPES),
+        "tv": token_version,
         "iat": issued,
         "exp": issued + timedelta(hours=ttl),
     }
@@ -175,6 +178,12 @@ def verify_session_token(token: str | None) -> Principal | None:
     user_id = payload.get("sub")
     if not user_id:
         return None
+    # "tv" pins the session to the account's token_version at issue time —
+    # a password change bumps it and the session dies. A token without it
+    # predates versioning and must not resolve at all.
+    token_version = payload.get("tv")
+    if not isinstance(token_version, int) or isinstance(token_version, bool):
+        return None
     scopes = tuple(payload.get("scopes") or SCOPES)
     return Principal(
         user_id=user_id,
@@ -183,6 +192,7 @@ def verify_session_token(token: str | None) -> Principal | None:
         via="session",
         label=str(payload.get("username") or ""),
         username=str(payload.get("username") or ""),
+        token_version=token_version,
     )
 
 
@@ -264,17 +274,21 @@ def resolve_credential(
     principal = verify_session_token(credential)
     if principal is None:
         return None
-    # A disabled or deleted account must lose its sessions immediately, not
-    # when the JWT happens to expire.
+    # A disabled/deleted account — or a password change since issue — must
+    # lose its sessions immediately, not when the JWT happens to expire.
     if session is not None:
-        return principal if _account_is_active(session, principal.user_id) else None
+        return principal if _session_is_current(session, principal) else None
     with session_scope() as own_session:
-        return principal if _account_is_active(own_session, principal.user_id) else None
+        return principal if _session_is_current(own_session, principal) else None
 
 
-def _account_is_active(session, user_id: str) -> bool:
-    owner = session.get(User, user_id)
-    return owner is not None and bool(owner.is_active)
+def _session_is_current(session, principal: Principal) -> bool:
+    owner = session.get(User, principal.user_id)
+    return (
+        owner is not None
+        and bool(owner.is_active)
+        and owner.token_version == principal.token_version
+    )
 
 
 def describe_credential(credential: str | None) -> str:

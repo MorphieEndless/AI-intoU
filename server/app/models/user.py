@@ -15,6 +15,11 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String, nullable=False)
     is_admin: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # Bumped on every password change; session JWTs carry the version they
+    # were minted at ("tv" claim) and die the moment it moves.
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1",
+    )
     created_at: Mapped[str] = mapped_column(String, nullable=False, default=utcnow_iso)
 
     tokens: Mapped[list["ApiToken"]] = relationship(  # noqa: F821

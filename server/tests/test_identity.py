@@ -27,6 +27,7 @@ from app.domain.identity import (
     get_user,
     list_tokens,
     mint_token,
+    revoke_all_tokens,
     revoke_token,
     set_active,
     set_password,
@@ -113,6 +114,28 @@ def test_set_password_replaces_the_old_one(session, user):
     assert authenticate(session, "morphie", "another long secret") is not None
     with pytest.raises(IdentityError, match="at least 8"):
         set_password(session, "tiny", username="morphie")
+
+
+def test_set_password_bumps_token_version(session, user):
+    assert user.token_version == 1
+    set_password(session, "another long secret", username="morphie")
+    assert user.token_version == 2
+    set_password(session, "a third long secret", username="morphie")
+    assert user.token_version == 3
+
+
+def test_password_change_invalidates_earlier_sessions(db_path, session, user):
+    session.commit()  # the resolver opens its own connection: publish the row
+    stale = issue_session_token(user.id, user.username,
+                                token_version=user.token_version)
+    assert resolve_principal(f"Bearer {stale}") is not None
+
+    set_password(session, "another long secret", username="morphie")
+    session.commit()
+    assert resolve_principal(f"Bearer {stale}") is None
+    fresh = issue_session_token(user.id, user.username,
+                                token_version=user.token_version)
+    assert resolve_principal(f"Bearer {fresh}") is not None
 
 
 def test_unknown_user_operations_raise(session):
@@ -216,6 +239,22 @@ def test_revoke_is_idempotent_and_kills_the_credential(session, user):
 
     _, changed_again = revoke_token(session, user, row.id)
     assert changed_again is False
+
+
+def test_revoke_all_tokens(session, user):
+    plaintexts = [
+        mint(session, user, name="one")[0],
+        mint(session, user, kind="phone", name="two")[0],
+    ]
+    _, gone = mint(session, user, name="gone")
+    revoke_token(session, user, gone.id)  # already revoked: counted once
+
+    assert revoke_all_tokens(session, user) == 2
+    assert all(t.revoked_at for t in list_tokens(session, user))
+    assert revoke_all_tokens(session, user) == 0
+
+    # and nothing it revoked still resolves
+    assert all(lookup_api_token(p, session=session) is None for p in plaintexts)
 
 
 # ════════════════════════════════════════════════════════════════════════

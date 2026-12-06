@@ -100,7 +100,21 @@ def test_session_token_carries_type_claim():
     token = issue_session_token("user-1", "morphie")
     payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
     assert payload["typ"] == SESSION_TOKEN_TYPE
+    assert payload["tv"] == 1  # token_version claim, default 1
     assert payload["exp"] > payload["iat"]
+
+
+def test_session_token_version_is_pinned_on_the_principal():
+    token = issue_session_token("user-1", "morphie", token_version=7)
+    principal = verify_session_token(token)
+    assert principal is not None and principal.token_version == 7
+
+
+def test_session_token_without_version_claim_rejected():
+    """A session JWT that predates versioning must not resolve at all."""
+    stale = jwt.encode({"sub": "u", "typ": SESSION_TOKEN_TYPE},
+                       settings.SECRET_KEY, algorithm="HS256")
+    assert verify_session_token(stale) is None
 
 
 def test_expired_session_token_rejected():

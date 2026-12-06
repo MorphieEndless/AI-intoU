@@ -45,6 +45,8 @@ class MeResponse(BaseModel):
 class ChangePasswordRequest(_Request):
     old_password: str = Field(default="", max_length=256)
     new_password: str = Field(default="", max_length=256)
+    # Also revoke every API token (agent + phone) — "sign out everywhere".
+    revoke_tokens: bool = False
 
 
 # ── tokens ─────────────────────────────────────────────────────────────
