@@ -177,7 +177,8 @@ async def _quantize_for_device(device: str, output_type: str, intensity: float) 
 
 
 async def _send(
-    command: dict, intensity: float = 0.0, duration: float = 0.0
+    command: dict, intensity: float = 0.0, duration: float = 0.0,
+    *, output_type: str | None = None, feature_index: int | None = None,
 ) -> str:
     """
     Route a command to the current user's phone and return result text.
@@ -188,6 +189,10 @@ async def _send(
     `duration` is how long the command runs before the phone stops it by
     itself. Pass it so the heat model can expire the intensity; 0 means the
     command runs until an explicit stop.
+
+    `output_type`/`feature_index` identify the channel the governor records
+    (device comes from the command itself): an intensity-0 command clears
+    exactly that channel instead of everything.
     """
     user_id = current_user_id.get()
 
@@ -200,11 +205,18 @@ async def _send(
 
     ack = await registry.send_to_user(user_id, command)
 
-    # Record intensity for heat tracking
-    if ack.success and intensity > 0:
+    # Record channel state for heat tracking
+    if ack.success and cmd_type == "stop":
+        governor.record_stop(user_id, device=command.get("device") or "all")
+    elif ack.success and output_type is not None:
+        governor.record_command(
+            user_id, intensity, duration,
+            device=command.get("device") or "all",
+            output_type=output_type,
+            feature_index=feature_index,
+        )
+    elif ack.success and intensity > 0:
         governor.record_command(user_id, intensity, duration)
-    elif ack.success and cmd_type == "stop":
-        governor.record_stop(user_id)
 
     if ack.success:
         return ack.message or "OK"
@@ -349,7 +361,10 @@ def _make_output_handler(output_type: OutputType):
             feature_index=feature_index,
             mode=suction_mode,
         )
-        return await _send(cmd.model_dump(), intensity=clamped, duration=dur)
+        return await _send(
+            cmd.model_dump(), intensity=clamped, duration=dur,
+            output_type=output_type.value, feature_index=feature_index,
+        )
     return handler
 
 
@@ -509,7 +524,8 @@ def _make_pattern_handler(pattern_name: str):
         else:
             effective = dur
         return await _send(
-            cmd.model_dump(), intensity=clamped, duration=effective
+            cmd.model_dump(), intensity=clamped, duration=effective,
+            output_type=output.value, feature_index=feature_index,
         )
     return handler
 
@@ -811,4 +827,5 @@ async def play_pattern(
     }
     peak = max([0.0] + [s["vibrate"] for s in steps] + [s["constrict"] for s in steps])
     duration_s = sum(s["duration_ms"] for s in steps) * pattern.repeat / 1000.0
-    return await _send(command, intensity=peak, duration=duration_s)
+    return await _send(command, intensity=peak, duration=duration_s,
+                       output_type="custom_pattern")

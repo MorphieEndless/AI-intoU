@@ -5,7 +5,8 @@ Tracks cumulative session intensity ("heat") per user and enforces
 cooldown periods when the threshold is reached.
 
 Heat model:
-  - Accumulates at: current_intensity × HEAT_RATE per second
+  - Accumulates at: current_intensity × HEAT_RATE per second, where
+    current_intensity is the strongest active channel (per-device/output)
   - Dissipates at: COOL_RATE per second when intensity = 0
   - Partial dissipation when running at low intensity:
     net_rate = (intensity × HEAT_RATE) - COOL_RATE
@@ -41,11 +42,20 @@ class GovernorConfig:
 
 
 @dataclass
+class ActiveOutput:
+    """One live output channel: how hard it runs and when it stops alone."""
+    intensity: float
+    expires_at: float = 0.0  # 0 = runs until an explicit stop
+
+
+@dataclass
 class GovernorState:
     """Per-user heat tracking state."""
     heat: float = 0.0               # 0..100
-    current_intensity: float = 0.0  # last known intensity (0..1)
-    intensity_expires_at: float = 0.0  # 0 = runs until an explicit stop
+    # (device, output_type, feature_index) → what's actually running there.
+    # A low-intensity LED on a second device must not let a full-power
+    # channel's expiry read as "everything stopped".
+    active_outputs: dict[tuple[str, str, int | None], ActiveOutput] = field(default_factory=dict)
     in_cooldown: bool = False
     cooldown_entered_at: float = 0.0
     cooldown_count: int = 0         # total cooldowns this session
@@ -62,11 +72,10 @@ class GovernorState:
             # Disabled means the whole subsystem is off, not just enforcement.
             # Clear anything left over from before the toggle so no stale heat
             # or cooldown is reported to the AI or acted on by the phone.
-            if self.heat or self.in_cooldown or self.current_intensity:
+            if self.heat or self.in_cooldown or self.active_outputs:
                 self.heat = 0.0
                 self.in_cooldown = False
-                self.current_intensity = 0.0
-                self.intensity_expires_at = 0.0
+                self.active_outputs.clear()
             return
 
         if dt <= 0 or dt > 10:
@@ -74,11 +83,11 @@ class GovernorState:
             return
 
         # A command with a declared duration stops on its own; the phone never
-        # reports that, so expire it here. Without this, current_intensity is
+        # reports that, so expire it here. Without this, active_outputs is
         # sticky forever and heat integrates against hardware sitting idle.
-        if self.intensity_expires_at and now >= self.intensity_expires_at:
-            self.current_intensity = 0.0
-            self.intensity_expires_at = 0.0
+        for key in [k for k, e in self.active_outputs.items()
+                    if e.expires_at and now >= e.expires_at]:
+            del self.active_outputs[key]
 
         if self.in_cooldown:
             # During cooldown: always dissipate, intensity is forced to 0
@@ -109,30 +118,54 @@ class GovernorState:
                 self.in_cooldown = True
                 self.cooldown_entered_at = now
                 self.cooldown_count += 1
-                self.current_intensity = 0.0
-                self.intensity_expires_at = 0.0
+                self.active_outputs.clear()
                 log.warning(
                     f"Cooldown triggered: heat={self.heat:.1f}% "
                     f"(cooldown #{self.cooldown_count})"
                 )
 
-    def record_command(self, intensity: float, duration: float = 0.0) -> None:
+    @property
+    def current_intensity(self) -> float:
+        """Strongest active channel right now (0.0 when nothing runs)."""
+        if not self.active_outputs:
+            return 0.0
+        return max(e.intensity for e in self.active_outputs.values())
+
+    def record_command(
+        self, intensity: float, duration: float = 0.0, *,
+        device: str = "all", output_type: str = "vibrate",
+        feature_index: int | None = None,
+    ) -> None:
         """
-        Record that a command was sent at a given intensity.
+        Record that a command was sent on one output channel.
 
         `duration` is how long the command runs before the phone stops it on
         its own. 0 means it runs until an explicit stop, which is the only
-        case where the intensity should stay set indefinitely.
+        case where the channel should stay set indefinitely. Intensity 0 on
+        a channel stops exactly that channel — every other channel keeps
+        running.
         """
-        self.current_intensity = max(0.0, min(1.0, intensity))
-        self.intensity_expires_at = (
-            time.time() + duration if duration > 0 else 0.0
+        intensity = max(0.0, min(1.0, intensity))
+        key = (device, output_type, feature_index)
+        if intensity <= 0.0:
+            self.active_outputs.pop(key, None)
+            return
+        self.active_outputs[key] = ActiveOutput(
+            intensity=intensity,
+            expires_at=time.time() + duration if duration > 0 else 0.0,
         )
 
-    def record_stop(self) -> None:
-        """Record that devices were stopped."""
-        self.current_intensity = 0.0
-        self.intensity_expires_at = 0.0
+    def record_stop(self, device: str = "all") -> None:
+        """Record that a device (or every device) was stopped.
+
+        A device-scoped stop removes only that device's channels — an entry
+        recorded under "all" survives it on purpose (conservative).
+        """
+        if device == "all":
+            self.active_outputs.clear()
+            return
+        for key in [k for k in self.active_outputs if k[0] == device]:
+            del self.active_outputs[key]
 
     @property
     def cooldown_remaining(self) -> int:
@@ -202,8 +235,9 @@ class Governor:
     Usage:
       - Call tick(user_id) on every heartbeat to update heat
       - Call check(user_id) before sending commands — returns (allowed, reason)
-      - Call record_command(user_id, intensity) after sending a command
-      - Call record_stop(user_id) when devices are stopped
+      - Call record_command(user_id, intensity, device=..., output_type=...)
+        after sending a command
+      - Call record_stop(user_id, device=...) when a device is stopped
       - Call get_state(user_id) to get current state for heartbeat piggyback
     """
 
@@ -252,14 +286,20 @@ class Governor:
                  f"cool_rate={state.cfg.cool_rate}, threshold={state.cfg.cooldown_threshold}")
 
     def record_command(
-        self, user_id: str, intensity: float, duration: float = 0.0
+        self, user_id: str, intensity: float, duration: float = 0.0, *,
+        device: str = "all", output_type: str = "vibrate",
+        feature_index: int | None = None,
     ) -> None:
-        """Record that a command was dispatched."""
-        self._get(user_id).record_command(intensity, duration)
+        """Record that a command was dispatched on one output channel."""
+        self._get(user_id).record_command(
+            intensity, duration,
+            device=device, output_type=output_type,
+            feature_index=feature_index,
+        )
 
-    def record_stop(self, user_id: str) -> None:
-        """Record that devices were stopped."""
-        self._get(user_id).record_stop()
+    def record_stop(self, user_id: str, device: str = "all") -> None:
+        """Record that a device (or every device) was stopped."""
+        self._get(user_id).record_stop(device)
 
     def get_state(self, user_id: str) -> dict:
         """Get governor state dict for heartbeat piggyback."""

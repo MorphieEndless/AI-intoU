@@ -34,10 +34,10 @@ def advance(state: GovernorState, seconds: float, step: float = 1.0):
     """Run the model forward without sleeping.
 
     The governor reads the wall clock, so simulate elapsed time by rewinding
-    every stored timestamp rather than by waiting. All three must move
+    every stored timestamp rather than by waiting. All of them must move
     together or the model sees an inconsistent clock: last_tick drives heat
-    integration, cooldown_entered_at drives the cooldown exit, and
-    intensity_expires_at drives the auto-stop.
+    integration, cooldown_entered_at drives the cooldown exit, and every
+    active channel's expires_at drives its auto-stop.
 
     Steps stay under the 10s sanity cap in tick().
     """
@@ -47,8 +47,9 @@ def advance(state: GovernorState, seconds: float, step: float = 1.0):
         state.last_tick -= dt
         if state.cooldown_entered_at:
             state.cooldown_entered_at -= dt
-        if state.intensity_expires_at:
-            state.intensity_expires_at -= dt
+        for entry in state.active_outputs.values():
+            if entry.expires_at:
+                entry.expires_at -= dt
         state.tick()
         remaining -= dt
 
@@ -134,7 +135,7 @@ s = new_state()
 s.record_command(0.8, duration=300)
 s.record_stop()
 check("explicit stop clears intensity", s.current_intensity == 0.0)
-check("explicit stop clears the pending expiry", s.intensity_expires_at == 0.0)
+check("explicit stop clears the pending expiry", not s.active_outputs)
 
 
 print("\n-- enabled path still works " + "-" * 34)
@@ -165,6 +166,87 @@ s = new_state()
 s.heat = 40.0
 advance(s, 600)
 check("idle heat dissipates to zero", s.heat == 0.0, f"heat={s.heat}")
+
+
+print("\n-- per-channel tracking " + "-" * 40)
+
+# (a) Channels are independent: a short low-intensity command on device B
+# must not read as "everything stopped" while device A still runs at 1.0.
+# The old scalar model would zero current_intensity when B expired.
+s = new_state()
+s.record_command(1.0, duration=0, device="A", output_type="vibrate")
+s.record_command(0.01, duration=1, device="B", output_type="led")
+advance(s, 5)
+check("channel A survives B's expiry",
+      s.current_intensity == 1.0, f"intensity={s.current_intensity}")
+check("channel A kept heating while B ran out",
+      s.heat > 3.0, f"heat={s.heat:.1f}")
+check("B's expired entry is purged",
+      ("B", "led", None) not in s.active_outputs)
+advance(s, 87)  # ~92s total at +1.0 heat/sec
+check("sustained channel still triggers cooldown", s.in_cooldown is True,
+      f"heat={s.heat:.1f}")
+check("cooldown trigger clears every channel", not s.active_outputs)
+
+# (b) A device-scoped stop stops only that device.
+s = new_state()
+s.record_command(1.0, duration=0, device="A", output_type="vibrate")
+s.record_command(1.0, duration=0, device="B", output_type="vibrate")
+advance(s, 30)
+s.record_stop(device="B")
+check("stop(B) leaves A running",
+      ("A", "vibrate", None) in s.active_outputs)
+check("stop(B) keeps A's intensity",
+      s.current_intensity == 1.0, f"intensity={s.current_intensity}")
+heat_before = s.heat
+advance(s, 10)
+check("stop(B) does not drop A's heat", s.heat > heat_before,
+      f"{heat_before:.1f} -> {s.heat:.1f}")
+s.record_stop(device="A")
+check("stop(A) then leaves nothing", not s.active_outputs)
+
+# (c) Stopping a device that was never running must not clear anything.
+s = new_state()
+s.record_command(1.0, duration=0, device="A", output_type="vibrate")
+s.record_stop(device="nonexistent")
+check("stop(unknown) leaves A running",
+      ("A", "vibrate", None) in s.active_outputs)
+
+# (d) record_stop() and record_stop("all") both clear everything.
+s = new_state()
+s.record_command(1.0, duration=0, device="A", output_type="vibrate")
+s.record_command(0.5, duration=0, device="B", output_type="led")
+s.record_stop()
+check("record_stop() clears all channels", not s.active_outputs)
+s.record_command(1.0, duration=0, device="A", output_type="vibrate")
+s.record_command(0.5, duration=0, device="B", output_type="led")
+s.record_stop("all")
+check('record_stop("all") clears all channels', not s.active_outputs)
+
+# (e) Intensity 0 on a channel stops exactly that channel — the same
+# device's other output type keeps running.
+s = new_state()
+s.record_command(1.0, duration=0, device="A", output_type="vibrate")
+s.record_command(0.6, duration=0, device="A", output_type="constrict")
+s.record_command(0, device="A", output_type="vibrate")
+check("intensity 0 clears only that channel",
+      ("A", "vibrate", None) not in s.active_outputs
+      and ("A", "constrict", None) in s.active_outputs)
+check("remaining channel drives intensity",
+      abs(s.current_intensity - 0.6) < 1e-9,
+      f"intensity={s.current_intensity}")
+
+# (f) A timed channel expires on its own while a duration=0 channel stays.
+s = new_state()
+s.record_command(0.4, duration=3, device="A", output_type="vibrate")
+s.record_command(0.8, duration=0, device="B", output_type="vibrate")
+advance(s, 5)
+check("timed channel expired, sticky channel remains",
+      ("A", "vibrate", None) not in s.active_outputs
+      and ("B", "vibrate", None) in s.active_outputs)
+check("sticky channel drives intensity",
+      abs(s.current_intensity - 0.8) < 1e-9,
+      f"intensity={s.current_intensity}")
 
 print(f"\n{len(PASS)} passed, {len(FAIL)} failed")
 sys.exit(1 if FAIL else 0)
