@@ -241,6 +241,7 @@ class PatternLibraryScreenTest {
     }
     @Test fun addNoteEntryOpensDetailWithNoteField() {
         show()
+        compose.onNodeWithTag("wave-library").performScrollToKey("def000111222")
         compose.onNodeWithTag("add-note-def000111222").performScrollTo().performClick()
         compose.onNodeWithTag("wave-note").assertExists()
     }
@@ -256,6 +257,7 @@ class PatternLibraryScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("24×5·120秒").assertExists()
 
+        compose.onNodeWithTag("wave-library").performScrollToKey("def000111222")
         compose.onNodeWithTag("detail-def000111222").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-plus").performScrollTo().performClick() // 19 → 20, the 10-minute cap
         compose.onNodeWithTag("repeat-plus").assertIsNotEnabled()
