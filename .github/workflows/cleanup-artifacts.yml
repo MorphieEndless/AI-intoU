@@ -26,17 +26,17 @@ jobs:
   prune:
     name: Prune stale artifacts and caches
     runs-on: ubuntu-latest
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
       - name: Inventory and prune
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
-          gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" > "$RUNNER_TEMP/artifact-pages.json" 2> "$RUNNER_TEMP/artifacts.err" || true
-          gh api --paginate --slurp "repos/$GH_REPO/actions/caches?per_page=100" > "$RUNNER_TEMP/cache-pages.json" 2> "$RUNNER_TEMP/caches.err" || true
+          gh api --paginate --slurp "repos/$GH_REPO/actions/artifacts?per_page=100" > "$RUNNER_TEMP/artifact-pages.json"
+          gh api --paginate --slurp "repos/$GH_REPO/actions/caches?per_page=100" > "$RUNNER_TEMP/cache-pages.json"
           python3 - <<'PYCODE'
-          import datetime, json, os, pathlib, subprocess, traceback
+          import datetime, json, os, pathlib, subprocess, traceback, sys
 
           root = pathlib.Path(os.environ["RUNNER_TEMP"])
           repo = os.environ["GH_REPO"]
@@ -45,21 +45,24 @@ jobs:
 
           def read_json(name, key):
               path = root / name
-              if not path.exists():
-                  return []
-              try:
-                  pages = json.loads(path.read_text())
-              except Exception:
-                  return []
+              pages = json.loads(path.read_text())
               if isinstance(pages, dict):
                   pages = [pages]
-              return [entry for page in pages for entry in page.get(key, [])]
+              if not isinstance(pages, list) or not pages or any(
+                      not isinstance(page, dict) or not isinstance(page.get(key), list)
+                      for page in pages):
+                  raise ValueError("Invalid inventory response: " + name)
+              return [entry for page in pages for entry in page[key]]
 
           def delete(path):
-              return subprocess.run(
+              result = subprocess.run(
                   ["gh", "api", "-X", "DELETE", path], capture_output=True, text=True
-              ).returncode == 0
+              )
+              if result.returncode:
+                  print(result.stderr, file=sys.stderr)
+              return result.returncode == 0
 
+          cleanup_failed = False
           try:
               artifacts = read_json("artifact-pages.json", "artifacts")
               caches = read_json("cache-pages.json", "actions_caches")
@@ -134,13 +137,11 @@ jobs:
               lines.append("GitHub recalculates stored usage within 6-12 hours. Deletions reduce current "
                            "space, but month-to-date accrued usage is not rewritten. Other repositories, "
                            "workflow logs and Packages storage were not modified.")
+              cleanup_failed = bool(failed or cache_failed)
           except Exception:
+              cleanup_failed = True
               lines.append("```text")
               lines.append(traceback.format_exc()[-1600:])
-              for name in ("artifacts.err", "caches.err"):
-                  path = root / name
-                  if path.exists() and path.read_text().strip():
-                      lines.append("[" + name + "] " + path.read_text().strip()[-400:])
               lines.append("```")
 
           text = "\n".join(lines) + "\n"
@@ -148,10 +149,12 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as stream:
               stream.write(text)
           print(text)
+          sys.exit(int(cleanup_failed))
           PYCODE
 
       - name: Post result on pull request
-        if: always()
+        if: ${{ !cancelled() && github.event_name != 'schedule' }}
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_BRANCH: ${{ github.ref_name }}
@@ -162,17 +165,14 @@ jobs:
           gh pr comment "$pr" --body-file "$RUNNER_TEMP/cleanup-summary.md"
 
       - name: Dispatch a fresh build after cleanup
-        if: always() && github.event_name != 'schedule'
+        if: ${{ success() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.chain_build)) }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REF: ${{ github.ref_name }}
-          CHAIN: ${{ inputs.chain_build }}
         run: |
           # Runs after pruning so the build is not racing deletion. No dispatch
           # inputs are passed: the default branch does not declare them yet, and
           # unlisted inputs are rejected with 422.
-          if [ "${{ github.event_name }}" = "push" ] || [ "$CHAIN" = "true" ]; then
-            gh workflow run build-apk.yml --ref "$GH_REF"
-            echo "Dispatched build-apk.yml on $GH_REF"
-          fi
+          gh workflow run build-apk.yml --ref "$GH_REF"
+          echo "Dispatched build-apk.yml on $GH_REF"
