@@ -89,8 +89,10 @@ class MainActivity : ComponentActivity() {
             val context = LocalContext.current
             var darkTheme by remember { mutableStateOf(UiPrefs.darkTheme(context)) }
             var paletteKey by remember { mutableStateOf(UiPrefs.paletteKey(context)) }
+            var experiments by remember { mutableStateOf(UiPrefs.experiments(context)) }
             var devMode by remember { mutableStateOf(UiPrefs.devMode(context)) }
-            YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey) {
+            val background = rememberPageBackground()
+            YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey, wallpaper = background.image) {
                 val scope = rememberCoroutineScope()
                 val bridge by AppState.state.collectAsStateWithLifecycle()
                 val serviceRunning = bridge.serviceRunning
@@ -346,6 +348,12 @@ class MainActivity : ComponentActivity() {
                                         onPaletteChange = {
                                             paletteKey = it
                                             UiPrefs.setPaletteKey(context, it)
+                                        },
+                                        background = background,
+                                        experiments = experiments,
+                                        onExperimentsChange = {
+                                            experiments = it
+                                            UiPrefs.setExperiments(context, it)
                                         },
                                         onDevModeChange = {
                                             devMode = it

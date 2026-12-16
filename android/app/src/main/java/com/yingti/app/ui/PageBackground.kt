@@ -1,0 +1,138 @@
+package com.yingti.app.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
+import android.util.AtomicFile
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+internal class PageBackground {
+    var image by mutableStateOf<ImageBitmap?>(null)
+    var busy by mutableStateOf(true)
+    var choose: () -> Unit = {}
+    var reset: () -> Unit = {}
+}
+
+// 位于导航层之上，切换分栏不会重新加载图片，也不会丢失选择器的结果。
+@Composable
+internal fun rememberPageBackground(): PageBackground {
+    val context = LocalContext.current.applicationContext
+    val state = remember { PageBackground() }
+    val scope = rememberCoroutineScope()
+    fun update(operation: () -> Bitmap?) {
+        state.busy = true
+        scope.launch {
+            try {
+                state.image = withContext(Dispatchers.IO) {
+                    imageLock.withLock { operation()?.asImageBitmap() }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Toast.makeText(context, "无法处理背景图片，请换一张图片重试。", Toast.LENGTH_SHORT).show()
+            } finally {
+                state.busy = false
+            }
+        }
+    }
+    val store = remember { BackgroundStore(context) }
+    LaunchedEffect(store) { update { store.load() } }
+    val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if (uri != null) update { store.replace(uri) }
+    }
+    SideEffect {
+        state.choose = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+        state.reset = { update { store.clear(); null } }
+    }
+    return state
+}
+
+private val imageLock = Mutex()
+
+internal class BackgroundStore(private val context: Context) {
+    private val file = AtomicFile(File(context.noBackupFilesDir, "page-background.jpg"))
+
+    fun load(): Bitmap? = try {
+        file.openRead().use { BitmapFactory.decodeStream(it) }
+    } catch (_: java.io.FileNotFoundException) {
+        null
+    }
+
+    fun clear() = file.delete()
+
+    // 只保存缩小并重新编码的副本，不需要永久 URI 授权，也不保留原图的定位信息。
+    fun replace(uri: Uri): Bitmap {
+        val temp = File.createTempFile("wallpaper", ".tmp", context.cacheDir)
+        try {
+            requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
+                temp.outputStream().use { out ->
+                    val buffer = ByteArray(8192)
+                    var bytes = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        bytes += read
+                        require(bytes <= 40L * 1024 * 1024)
+                        out.write(buffer, 0, read)
+                    }
+                }
+            }
+            val result = decodeBackground(temp)
+            val out = file.startWrite()
+            try {
+                check(result.compress(Bitmap.CompressFormat.JPEG, 90, out))
+                file.finishWrite(out)
+            } catch (e: Exception) {
+                file.failWrite(out)
+                throw e
+            }
+            return result
+        } finally {
+            temp.delete()
+        }
+    }
+}
+
+internal fun decodeBackground(source: File): Bitmap {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true; inSampleSize = 1 }
+    BitmapFactory.decodeFile(source.path, options)
+    require(options.outWidth > 0 && options.outHeight > 0)
+    options.inJustDecodeBounds = false
+    val longest = maxOf(options.outWidth, options.outHeight)
+    while (longest / options.inSampleSize > 2048) options.inSampleSize *= 2
+    val raw = requireNotNull(BitmapFactory.decodeFile(source.path, options))
+    val orientation = try {
+        ExifInterface(source).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+    } catch (_: java.io.IOException) {
+        ExifInterface.ORIENTATION_NORMAL
+    }
+    val transform = Matrix().apply {
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> setScale(1f, -1f)
+            ExifInterface.ORIENTATION_ROTATE_90 -> setRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> setRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> setRotate(270f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { setRotate(90f); postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_TRANSVERSE -> { setRotate(270f); postScale(-1f, 1f) }
+        }
+    }
+    return if (transform.isIdentity) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, transform, true)
+}

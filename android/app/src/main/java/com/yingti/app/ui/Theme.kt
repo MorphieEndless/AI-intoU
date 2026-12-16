@@ -1,5 +1,8 @@
 package com.yingti.app.ui
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 
-/** 九套可切换版式，各带亮/暗模式；原有五套 key 和 primary 系推导保持不变。 */
+/** 可切换主题，各带亮/暗模式；原有五套 key 和 primary 系推导保持不变。 */
 data class YingtiPalette(
     val key: String,
     val name: String,
@@ -428,9 +431,50 @@ private val Claude = palette(
     ),
 )
 
-val YingtiPalettes = listOf(Wine, Blue, Green, Yellow, Purple, Gemini, DeepSeek, ChatGPT, Claude)
+internal val ClassicPalettes = listOf(Wine, Blue, Green, Yellow, Purple, Gemini, DeepSeek, ChatGPT, Claude)
 
-internal val LocalYingtiPaletteKey = androidx.compose.runtime.staticCompositionLocalOf { "wine" }
+// 浅色和深色分别指定底色及文字，避免不同主题共用同一暖色卡片。
+private fun featuredBase(
+    accent: Color, background: Color, surface: Color, ink: Color, muted: Color,
+    dark: Boolean,
+) = YingtiPaletteBase(
+    primary = accent,
+    onPrimary = if (dark) background else Color.White,
+    primaryContainer = lerp(surface, accent, if (dark) 0.22f else 0.14f),
+    onPrimaryContainer = ink,
+    secondary = muted,
+    background = background,
+    surface = surface,
+    surfaceVariant = lerp(surface, accent, if (dark) 0.14f else 0.08f),
+    onSurface = ink,
+    onSurfaceVariant = ink,
+    onSecondary = if (dark) background else Color.White,
+    onSecondaryContainer = ink,
+    error = if (dark) Color(0xFFFFB4AB) else Color(0xFFBA1A1A),
+)
+
+internal val FeaturedPalettes = listOf(
+    palette("sakura", "绯樱",
+        featuredBase(Color(0xFFA23559), Color(0xFFFBF4F5), Color(0xFFFFFBFD), Color(0xFF301F29), Color(0xFF77606A), dark = false),
+        featuredBase(Color(0xFFFFABC1), Color(0xFF21171C), Color(0xFF30232A), Color(0xFFFCEBF1), Color(0xFFCBB2BE), dark = true),
+    ),
+    palette("celadon", "青瓷",
+        featuredBase(Color(0xFF146859), Color(0xFFEFF6F2), Color(0xFFFBFFFC), Color(0xFF142F2B), Color(0xFF546D66), dark = false),
+        featuredBase(Color(0xFF83DBC4), Color(0xFF101E1C), Color(0xFF1B2E2A), Color(0xFFE0F7F0), Color(0xFFA5C4B9), dark = true),
+    ),
+    palette("mist", "雾蓝",
+        featuredBase(Color(0xFF365EA3), Color(0xFFF1F5FC), Color(0xFFFCFDFF), Color(0xFF162A48), Color(0xFF546680), dark = false),
+        featuredBase(Color(0xFFA5C7FF), Color(0xFF101A2A), Color(0xFF1C2940), Color(0xFFE5EEFF), Color(0xFFADBEDA), dark = true),
+    ),
+    palette("ink", "墨白",
+        featuredBase(Color(0xFF242526), Color(0xFFF4F4F3), Color(0xFFFFFFFF), Color(0xFF171819), Color(0xFF606165), dark = false),
+        featuredBase(Color(0xFFF1F1ED), Color(0xFF0E0E10), Color(0xFF202022), Color(0xFFF5F5F4), Color(0xFFBBBBC2), dark = true),
+    ),
+)
+val YingtiPalettes = ClassicPalettes + FeaturedPalettes
+internal const val DEFAULT_THEME = "sakura"
+
+internal val LocalYingtiPaletteKey = androidx.compose.runtime.staticCompositionLocalOf { DEFAULT_THEME }
 
 /**
  * 樱花五瓣差分色：按素材的深浅节奏从主题主色派生，保持"每片花瓣不同色"的层次。
@@ -471,6 +515,7 @@ fun Modifier.yingtiPageBackground(scheme: ColorScheme, paletteKey: String): Modi
     val h = size.height
     val dark = scheme.surface.luminance() < 0.5f
     val span = maxOf(w, h)
+    if (FeaturedPalettes.any { it.key == paletteKey }) return@drawWithCache onDrawBehind { drawRect(scheme.background) }
     val glowPrimary = scheme.primary.copy(alpha = if (dark) 0.13f else 0.15f)
     val glowSecondary = scheme.secondary.copy(alpha = if (dark) 0.11f else 0.13f)
     val geminiWash = if (paletteKey == "gemini") {
@@ -513,10 +558,11 @@ fun Modifier.yingtiPageBackground(scheme: ColorScheme, paletteKey: String): Modi
 @Composable
 fun YingtiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    paletteKey: String = "wine",
+    paletteKey: String = DEFAULT_THEME,
+    wallpaper: ImageBitmap? = null,
     content: @Composable () -> Unit,
 ) {
-    val palette = YingtiPalettes.firstOrNull { it.key == paletteKey } ?: Wine
+    val palette = YingtiPalettes.firstOrNull { it.key == paletteKey } ?: FeaturedPalettes.first()
     val scheme = if (darkTheme) palette.dark else palette.light
     // 渐变画在主题根容器上；把 background 置为透明，让各页 Scaffold 透出渐变而不必逐个改背景。
     val transparentBackground = scheme.copy(background = Color.Transparent)
@@ -525,7 +571,16 @@ fun YingtiTheme(
             colorScheme = transparentBackground,
             typography = Typography(),
         ) {
-            Box(Modifier.fillMaxSize().yingtiPageBackground(scheme, palette.key)) { content() }
+            Box(Modifier.fillMaxSize().yingtiPageBackground(scheme, palette.key)) {
+                if (wallpaper != null) {
+                    Image(
+                        bitmap = wallpaper, contentDescription = null,
+                        modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
+                        alpha = if (darkTheme) 0.22f else 0.18f,
+                    )
+                }
+                content()
+            }
         }
     }
 }

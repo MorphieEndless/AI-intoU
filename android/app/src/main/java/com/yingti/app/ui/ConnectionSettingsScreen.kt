@@ -8,16 +8,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.yingti.app.BuildConfig
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -52,7 +49,7 @@ private const val CONFIRM_TAIL_LENGTH = 20
 private const val FALLBACK_CONFIRM_PHRASE = "CONFIRM-DELETE-LOCAL-HISTORY"
 
 @Composable
-fun ConnectionSettingsScreen(
+internal fun ConnectionSettingsScreen(
     initialConfig: ConnectionConfig,
     initialPassword: String = "",
     loading: Boolean,
@@ -72,6 +69,9 @@ fun ConnectionSettingsScreen(
     onRegister: (ConnectionConfig, String, String, Boolean) -> Unit = { _, _, _, _ -> },
     onOpenAiAccess: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
+    background: PageBackground? = null,
+    experiments: Boolean = false,
+    onExperimentsChange: (Boolean) -> Unit = {},
     recording: Boolean = true,
     onRecordingChange: (Boolean) -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
@@ -267,7 +267,7 @@ fun ConnectionSettingsScreen(
         ) {
             onboarding?.invoke()
 
-            SettingsSection("服务器") {
+            SettingsSection("登录认证") {
                 OutlinedTextField(
                     value = server,
                     onValueChange = { server = it },
@@ -287,9 +287,7 @@ fun ConnectionSettingsScreen(
                         )
                     }
                 }
-            }
-
-            SettingsSection("认证方式") {
+                Text("认证方式", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     FilterChip(
                         selected = authMode == AuthMode.TOKEN,
@@ -385,40 +383,45 @@ fun ConnectionSettingsScreen(
                 }
             }
 
-            SettingsSection("外观") {
+            if (configured) {
+                SettingsSection("AI 接入") {
+                    Text(
+                        "为 RikkaHub、Cherry Studio、Claude Desktop 等 AI 客户端生成专用 token，一键复制 MCP 配置。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                    YingtiPrimaryButton(onClick = onOpenAiAccess, modifier = Modifier.fillMaxWidth()) { Text("打开 AI 接入") }
+                }
+            }
+
+            SettingsSection("外观与悬浮球") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("深色模式", style = MaterialTheme.typography.bodyLarge)
                     }
                     Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
                 }
-                Text("UI 版式", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
-                YingtiPalettes.forEach { palette ->
-                    val selected = palette.key == paletteKey
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .clickable { onPaletteChange(palette.key) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(20.dp).background(if (darkTheme) palette.dark.primary else palette.light.primary, CircleShape))
-                        Spacer(Modifier.width(10.dp))
-                        Text(palette.name, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.weight(1f))
-                        if (selected) {
-                            Text("当前", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                ThemePicker(darkTheme, paletteKey, onPaletteChange)
+                if (background != null) {
+                    HorizontalDivider()
+                    Text("自定义背景图片", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "图片仅保存在本机，最大 40 MB。背景自动淡化以保持文字清晰。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { background.choose() }, enabled = !background.busy) {
+                            Text(if (background.image == null) "选择图片" else "更换图片")
+                        }
+                        if (background.image != null) {
+                            TextButton(onClick = { background.reset() }, enabled = !background.busy) {
+                                Text("恢复默认")
+                            }
                         }
                     }
                 }
-            }
-
-            SettingsSection("悬浮球") {
+                HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("红色悬浮球（急停 / 继续）", style = MaterialTheme.typography.bodyLarge)
@@ -449,23 +452,27 @@ fun ConnectionSettingsScreen(
                 }
             }
 
-            SettingsSection("开发者模式") {
+            SettingsSection("开发者选项") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("协议调试入口", style = MaterialTheme.typography.bodyLarge)
                     }
                     Switch(checked = devMode, onCheckedChange = onDevModeChange)
                 }
-            }
-
-            if (configured) {
-                SettingsSection("AI 接入") {
-                    Text(
-                        "为 RikkaHub、Cherry Studio、Claude Desktop 等 AI 客户端生成专用 token，一键复制 MCP 配置。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("实验性功能", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "开启后可试用开发中的功能。本版暂无可试用项目。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = experiments,
+                        onCheckedChange = onExperimentsChange,
+                        modifier = Modifier.testTag("experiments-switch"),
                     )
-                    YingtiPrimaryButton(onClick = onOpenAiAccess, modifier = Modifier.fillMaxWidth()) { Text("打开 AI 接入") }
                 }
             }
 
@@ -493,12 +500,12 @@ fun ConnectionSettingsScreen(
 
             // 新增：破坏性操作卡片（微微标红以示警告）
             Surface(
-                shape = MaterialTheme.shapes.extraLarge,
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(18.dp),
+                    Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -593,9 +600,9 @@ internal fun McpCopyFieldRow(
 
 @Composable
 internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 1.dp) {
+    Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 1.dp) {
         Column(
-            Modifier.fillMaxWidth().padding(18.dp),
+            Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)
