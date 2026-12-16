@@ -6,7 +6,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
+import com.yingti.app.auth.ConnectionConfig
 import com.yingti.app.history.ActivityHistory
 import com.yingti.app.history.OperationEvent
 import com.yingti.app.history.OperationSource
@@ -55,13 +57,39 @@ class ActivityScreenTest {
     }
 
     @Test
-    fun togglingSwitchReportsNewValue() {
+    fun pausedLogShowsSettingsHintWithoutSwitch() {
+        compose.setContent { MaterialTheme { ActivityScreen(ActivityHistory(recording = false)) } }
+        compose.onNodeWithTag("log-recording-switch").assertDoesNotExist()
+        compose.onNodeWithText("设置 → 数据管理", substring = true).assertExists()
+    }
+
+    @Test
+    fun settingsCanResumeRecording() {
         var value: Boolean? = null
         compose.setContent {
-            MaterialTheme { ActivityScreen(ActivityHistory(), onRecordingChange = { value = it }) }
+            MaterialTheme {
+                ConnectionSettingsScreen(
+                    initialConfig = ConnectionConfig("https://example.com", token = "t"),
+                    loading = false,
+                    status = null,
+                    error = null,
+                    canCancel = false,
+                    darkTheme = false,
+                    paletteKey = "wine",
+                    devMode = true,
+                    onDarkThemeChange = {},
+                    onPaletteChange = {},
+                    onDevModeChange = {},
+                    onCancel = {},
+                    onSave = { _, _, _ -> },
+                    onCopy = { _, _ -> },
+                    recording = false,
+                    onRecordingChange = { value = it },
+                )
+            }
         }
-        compose.onNodeWithTag("log-recording-switch").performClick()
-        assertEquals(false, value)
+        compose.onNodeWithTag("log-recording-switch").performScrollTo().performClick()
+        assertEquals(true, value)
     }
 
     @Test

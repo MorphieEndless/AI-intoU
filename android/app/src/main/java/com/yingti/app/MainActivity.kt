@@ -254,7 +254,7 @@ class MainActivity : ComponentActivity() {
                             AppScreen.DASHBOARD -> {
                                 DashboardScreen(
                                     state = bridge,
-                                    server = connectionConfig.normalizedBaseUrl,
+                                    server = dashboardServer(connectionConfig, configured),
                                     darkTheme = darkTheme,
                                     devMode = false,
                                     onToggleTheme = {
@@ -315,7 +315,6 @@ class MainActivity : ComponentActivity() {
                                 val history by app.history.state.collectAsStateWithLifecycle()
                                 ActivityScreen(
                                     history,
-                                    onRecordingChange = app.history::setRecording,
                                     onClearEvents = app.history::clearEvents,
                                 )
                             }
@@ -327,7 +326,10 @@ class MainActivity : ComponentActivity() {
                                     showAdmin = configured && isAdmin && connectionConfig.authMode == AuthMode.ACCOUNT,
                                     onAdmin = { screen = AppScreen.ADMIN },
                                 ) {
+                                    val history by app.history.state.collectAsStateWithLifecycle()
                                     ConnectionSettingsScreen(
+                                        recording = history.recording,
+                                        onRecordingChange = app.history::setRecording,
                                         initialConfig = connectionConfig,
                                         initialPassword = savedPassword,
                                         loading = loading,

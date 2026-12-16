@@ -72,6 +72,8 @@ fun ConnectionSettingsScreen(
     onRegister: (ConnectionConfig, String, String, Boolean) -> Unit = { _, _, _, _ -> },
     onOpenAiAccess: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
+    recording: Boolean = true,
+    onRecordingChange: (Boolean) -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
     configured: Boolean = false,
     overlayEnabled: Boolean = true,
@@ -426,6 +428,24 @@ fun ConnectionSettingsScreen(
                 if (overlayEnabled && !overlayPermitted) {
                     Text("需要授予“显示在其他应用上层”权限", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                     TextButton(onClick = onRequestOverlayPermission) { Text("去开启") }
+                }
+            }
+
+            SettingsSection("数据管理") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("记录日志", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "关闭后不再记录新操作，已有日志保留，使用频率仍会统计。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                    Switch(
+                        checked = recording,
+                        onCheckedChange = onRecordingChange,
+                        modifier = Modifier.testTag("log-recording-switch"),
+                    )
                 }
             }
 
