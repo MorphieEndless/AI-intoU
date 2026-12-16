@@ -9,6 +9,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.yingti.app.BridgeState
+import com.yingti.app.PausedOutput
+import com.yingti.app.auth.ConnectionConfig
+import androidx.compose.runtime.mutableStateOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,12 +24,12 @@ class DashboardLabelsTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun showDashboard() {
+    private fun showDashboard(state: () -> BridgeState = { BridgeState() }) {
         compose.setContent {
             MaterialTheme {
                 DashboardScreen(
-                    state = BridgeState(),
-                    server = "",
+                    state = state(),
+                    server = dashboardServer(ConnectionConfig(""), configured = false),
                     darkTheme = false,
                     devMode = false,
                     onToggleTheme = {},
@@ -38,6 +41,29 @@ class DashboardLabelsTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun dashboardWithoutServerShowsSignedOutState() {
+        showDashboard()
+        compose.onNodeWithText("未登录").assertExists()
+        compose.onNodeWithText("重新扫描").assertExists()
+    }
+
+    @Test
+    fun deviceSubtitleTracksPlaybackInsteadOfCommandReplies() {
+        val idle = BridgeState(lastMessage = "Scan started")
+        val bridge = mutableStateOf(idle)
+        showDashboard { bridge.value }
+        compose.onNodeWithText("Scan started").assertDoesNotExist()
+        compose.onNodeWithText("播放中").assertDoesNotExist()
+        compose.runOnIdle { bridge.value = idle.copy(intensity = 2) }
+        compose.onNodeWithText("播放中").assertExists()
+        compose.runOnIdle { bridge.value = idle.copy(pausedOutput = PausedOutput(2, 0, 5)) }
+        compose.onNodeWithText("已暂停").assertExists()
+        compose.onNodeWithText("播放中").assertDoesNotExist()
+        compose.runOnIdle { bridge.value = idle }
+        compose.onNodeWithText("已暂停").assertDoesNotExist()
     }
 
     private fun assertNoLegacyLabels() {

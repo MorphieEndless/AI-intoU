@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import com.yingti.app.BridgeState
 import com.yingti.app.ToyControl
+import com.yingti.app.auth.ConnectionConfig
 import kotlin.math.roundToInt
 
 private enum class SuctionPanel { TOY, FREE }
@@ -78,6 +79,10 @@ private val vibDescriptions = mapOf(
     9 to "快速断续 + 强震×1",
     10 to "满功率",
 )
+
+// 保存时已规范化地址。首次启动地址为空，展示时不再调用要求非空的 normalizedBaseUrl。
+internal fun dashboardServer(config: ConnectionConfig, configured: Boolean): String =
+    if (configured) config.serverBaseUrl else ""
 
 @Composable
 fun DashboardScreen(
@@ -124,7 +129,7 @@ fun DashboardScreen(
                         Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
                     }
                     Text(
-                        server.removePrefix("https://"),
+                        server.removePrefix("https://").ifBlank { "未登录" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.secondary,
                         maxLines = 1,
@@ -169,7 +174,11 @@ fun DashboardScreen(
                                     .clickable(onClickLabel = "修改设备名") { showRename = true }
                                     .testTag("device-name"),
                             )
-                            Text(state.lastMessage, color = MaterialTheme.colorScheme.secondary)
+                            when (state.toyControl) {
+                                ToyControl.RUNNING -> Text("播放中", color = MaterialTheme.colorScheme.secondary)
+                                ToyControl.PAUSED -> Text("已暂停", color = MaterialTheme.colorScheme.secondary)
+                                ToyControl.IDLE -> Unit
+                            }
                         }
                         Box(
                             Modifier

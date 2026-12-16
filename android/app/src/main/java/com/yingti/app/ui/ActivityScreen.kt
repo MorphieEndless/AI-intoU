@@ -24,7 +24,6 @@ import java.time.temporal.TemporalAdjusters
 @Composable
 fun ActivityScreen(
     history: ActivityHistory,
-    onRecordingChange: (Boolean) -> Unit = {},
     onClearEvents: () -> Unit = {},
 ) {
     var source by remember { mutableStateOf<OperationSource?>(null) }
@@ -36,12 +35,6 @@ fun ActivityScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("日志", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Text("记录日志", style = MaterialTheme.typography.labelMedium)
-            Switch(
-                checked = history.recording,
-                onCheckedChange = onRecordingChange,
-                modifier = Modifier.testTag("log-recording-switch"),
-            )
             TextButton(
                 onClick = { confirmClear = true },
                 enabled = history.events.isNotEmpty(),
@@ -51,7 +44,7 @@ fun ActivityScreen(
         UsageHeatmap(history.days)
         if (!history.recording) {
             Text(
-                "已暂停记录日志，新操作不会写入；使用频率统计照常累计。",
+                "已暂停记录日志，使用频率仍会统计。可在「设置 → 数据管理」中重新开启。",
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
