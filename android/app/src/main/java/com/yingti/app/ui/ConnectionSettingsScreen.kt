@@ -262,8 +262,8 @@ internal fun ConnectionSettingsScreen(
         val scope = rememberCoroutineScope()
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(scroll)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(horizontal = PageStyle.margin, vertical = PageStyle.contentTop),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
         ) {
             onboarding?.invoke()
 
@@ -500,12 +500,12 @@ internal fun ConnectionSettingsScreen(
 
             // 新增：破坏性操作卡片（微微标红以示警告）
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = PageStyle.cardShape,
                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
+                    Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
@@ -600,9 +600,9 @@ internal fun McpCopyFieldRow(
 
 @Composable
 internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), tonalElevation = 1.dp) {
+    Surface(shape = PageStyle.cardShape, tonalElevation = 1.dp) {
         Column(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)

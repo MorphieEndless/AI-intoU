@@ -119,7 +119,7 @@ internal fun decodeBackground(source: File): Bitmap {
     while (longest / options.inSampleSize > 2048) options.inSampleSize *= 2
     val raw = requireNotNull(BitmapFactory.decodeFile(source.path, options))
     val orientation = try {
-        ExifInterface(source).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        ExifInterface(source.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     } catch (_: java.io.IOException) {
         ExifInterface.ORIENTATION_NORMAL
     }

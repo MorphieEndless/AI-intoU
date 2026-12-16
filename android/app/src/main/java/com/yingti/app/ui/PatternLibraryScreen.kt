@@ -112,7 +112,7 @@ fun PatternLibraryScreen(
         }
     }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().testTag("wave-library"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        LazyColumn(Modifier.fillMaxSize().testTag("wave-library"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(PageStyle.gap)) {
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -443,7 +443,7 @@ internal fun PatternCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("card-${p.id}"),
-        shape = RoundedCornerShape(20.dp),
+        shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(
             width = if (playing) 1.5.dp else 1.dp,
@@ -451,7 +451,7 @@ internal fun PatternCard(
                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
         ),
     ) {
-        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(PageStyle.cardPadding)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = p.name,

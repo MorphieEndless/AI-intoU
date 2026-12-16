@@ -154,15 +154,15 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatusCard(Modifier.weight(1f), Icons.Outlined.Bluetooth, "蓝牙", state.bleStatus)
                 StatusCard(Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus)
             }
 
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+                Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 设备卡头部：设备名 + 状态在左，红色急停按钮固定在右上角（v0.11.1 起）。
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -307,11 +307,11 @@ fun DashboardScreen(
 private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(PageStyle.cardPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
@@ -355,8 +355,8 @@ private fun SuctionCard(
     onSuction: (Double, Int) -> Unit,
     onStopSuction: () -> Unit,
 ) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+        Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("吮吸", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 TabRow(
@@ -517,11 +517,11 @@ internal fun ProtocolDebugCard(lastMessage: String, onSendRaw: (String) -> Unit)
     var sentConfirm by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         tonalElevation = 1.dp,
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("协议调试", style = MaterialTheme.typography.titleMedium)
             Text(
                 "原始帧下发（大写 HEX，以 55AA 开头，必须为 8/9/10 字节）",
