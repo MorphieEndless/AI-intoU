@@ -25,7 +25,7 @@ internal fun BackgroundActions(background: PageBackground) {
     val actions = if (background.image == null) {
         listOf("选择图片" to background.choose)
     } else {
-        listOf("更换图片" to background.choose, "重新裁切" to background.edit, "恢复默认" to background.reset)
+        listOf("更换图片" to background.choose, "恢复默认" to background.reset)
     }
     @Composable
     fun Action(label: String, action: () -> Unit, modifier: Modifier) {
@@ -36,7 +36,7 @@ internal fun BackgroundActions(background: PageBackground) {
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val buttonWidth = (64 * LocalDensity.current.fontScale + 12).dp
-        if (actions.size > 1 && maxWidth < buttonWidth * 3 + 16.dp) {
+        if (actions.size > 1 && maxWidth < buttonWidth * 2 + 8.dp) {
             Column(Modifier.fillMaxWidth()) {
                 actions.forEach { (label, action) -> Action(label, action, Modifier.fillMaxWidth()) }
             }

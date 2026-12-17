@@ -26,7 +26,6 @@ import kotlinx.coroutines.withContext
 internal class PageBackground(prefs: android.content.SharedPreferences) {
     var transparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("wallpaperTransparency", .8f)))
     var bubbleTransparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("bubbleTransparency", 0f)))
-    var edit: () -> Unit = {}
     var image by mutableStateOf<ImageBitmap?>(null)
     var busy by mutableStateOf(true)
     var choose: () -> Unit = {}
@@ -45,7 +44,6 @@ internal fun rememberPageBackground(): PageBackground {
             .putFloat("bubbleTransparency", state.bubbleTransparency).apply()
     }
     var pending by remember { mutableStateOf<Bitmap?>(null) }
-    var editing by remember { mutableStateOf(false) }
     val store = remember { BackgroundStore(context) }
     val scope = rememberCoroutineScope()
     fun update(preview: Boolean = false, operation: () -> Bitmap?) {
@@ -68,14 +66,13 @@ internal fun rememberPageBackground(): PageBackground {
     val aspect = config.screenWidthDp.toFloat() / config.screenHeightDp.coerceAtLeast(1)
     LaunchedEffect(store) { update { store.load()?.let { savedCrop().applyTo(it, prefs.getFloat("cropRatio", aspect)) } } }
     pending?.let { source ->
-        CropDialog(source, aspect, if (editing) savedCrop() else CropSettings(),
+        CropDialog(source, aspect, CropSettings(),
             cancel = { pending = null },
             confirm = { crop ->
                 pending = null
-                val replacing = !editing
                 update {
                     val result = crop.applyTo(source, aspect)
-                    if (replacing) store.save(source)
+                    store.save(source)
                     prefs.edit().putFloat("cropRatio", aspect).putFloat("cropZoom", crop.zoom)
                         .putFloat("cropX", crop.x).putFloat("cropY", crop.y).apply()
                     result
@@ -85,13 +82,11 @@ internal fun rememberPageBackground(): PageBackground {
     }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) {
-            editing = false
             update(preview = true) { store.decode(uri) }
         }
     }
     SideEffect {
         state.choose = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
-        state.edit = { editing = true; update(preview = true) { store.load() } }
         state.reset = { update { store.clear(); null } }
     }
     return state

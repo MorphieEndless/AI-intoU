@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
@@ -64,8 +65,37 @@ fun PatternLibraryPlaceholder(onSettings: () -> Unit) {
     }
 }
 
+internal enum class SettingsGroup(val label: String) {
+    LOGIN("登录认证"),
+    APPEARANCE("外观与悬浮球"),
+    DATA("数据管理"),
+    DEVELOPER("开发者选项"),
+    ABOUT("关于"),
+    DESTRUCTIVE("破坏性操作"),
+}
+
 @Composable
-fun SettingsPages(
+private fun SettingsEntry(title: String, destructive: Boolean = false, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = PageStyle.cardShape,
+        color = scheme.surface.copy(alpha = LocalBubbleAlpha.current),
+        contentColor = if (destructive) scheme.error else scheme.onSurface,
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(PageStyle.cardPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+internal fun SettingsPages(
     devMode: Boolean,
     configured: Boolean,
     lastMessage: String,
@@ -73,17 +103,27 @@ fun SettingsPages(
     onLogout: () -> Unit,
     showAdmin: Boolean = false,
     onAdmin: () -> Unit = {},
-    settings: @Composable () -> Unit,
+    onOpenAiAccess: () -> Unit = {},
+    settings: @Composable (SettingsGroup) -> Unit,
 ) {
     var debug by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(devMode) { if (!devMode) debug = false }
     var expanded by remember { mutableStateOf(false) }
-    BackHandler(debug && devMode) { debug = false }
+    var selected by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
+    val menuScroll = rememberScrollState()
+    val group = selected
+    BackHandler((debug && devMode) || group != null) {
+        if (debug) debug = false else selected = null
+    }
     if (debug && devMode) {
         TabPage("协议调试", actions = { HeaderAction("返回设置") { debug = false } }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 ProtocolDebugCard(lastMessage, onRaw)
             }
+        }
+    } else if (group != null) {
+        TabPage(group.label, actions = { HeaderAction("返回设置") { selected = null } }) {
+            settings(group)
         }
     } else {
         TabPage("设置", actions = {
@@ -103,6 +143,20 @@ fun SettingsPages(
                     }
                 }
             }
-        }) { settings() }
+        }) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(menuScroll),
+                verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
+            ) {
+                SettingsGroup.entries.forEach { entry ->
+                    SettingsEntry(entry.label, destructive = entry == SettingsGroup.DESTRUCTIVE) {
+                        selected = entry
+                    }
+                    if (entry == SettingsGroup.LOGIN && configured) {
+                        SettingsEntry("AI 接入", onClick = onOpenAiAccess)
+                    }
+                }
+            }
+        }
     }
 }

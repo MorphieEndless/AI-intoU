@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import com.yingti.app.BridgeState
 import com.yingti.app.history.ActivityHistory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -63,6 +64,23 @@ class TabLayoutTest {
         }
     }
 
+    @Test fun feedbackFollowsLabelButTextRemainsFlushRight() {
+        val action = mutableStateOf("刷新")
+        compose.setContent {
+            MaterialTheme { TabPage("测试", actions = { HeaderAction(action.value) {} }) {} }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        for (label in listOf("刷新", "清空", "更多")) {
+            compose.runOnIdle { action.value = label }
+            val text = bounds("header-action-label")
+            val pill = bounds("header-action-feedback")
+            assertEquals(bounds("tab-header").right, text.right, 1f)
+            assertEquals(text.center.x, pill.center.x, 1f)
+            assertEquals(text.center.y, pill.center.y, 1f)
+            assertTrue(pill.width > text.width)
+        }
+    }
+
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun imageButtonsStayTogetherAndKeepTheirCallbacks() {
         val context: Context = RuntimeEnvironment.getApplication()
@@ -71,21 +89,21 @@ class TabLayoutTest {
             image = ImageBitmap(4, 4)
             busy = false
             choose = { actions.add("choose") }
-            edit = { actions.add("edit") }
             reset = { actions.add("reset") }
         }
         val width = mutableStateOf(280.dp)
         compose.setContent {
             MaterialTheme { Column(Modifier.width(width.value)) { BackgroundActions(background) } }
         }
-        val buttons = listOf("更换图片", "重新裁切", "恢复默认").map { compose.onNodeWithText(it) }
+        compose.onNodeWithText("重新裁切").assertDoesNotExist()
+        val buttons = listOf("更换图片", "恢复默认").map { compose.onNodeWithText(it) }
         assertEquals(1, buttons.map { it.fetchSemanticsNode().positionInRoot.y }.distinct().size)
         buttons.forEach { it.performClick() }
         compose.runOnIdle {
-            assertEquals(listOf("choose", "edit", "reset"), actions)
-            width.value = 200.dp
+            assertEquals(listOf("choose", "reset"), actions)
+            width.value = 144.dp
         }
-        assertEquals(3, buttons.map { it.fetchSemanticsNode().positionInRoot.y }.distinct().size)
+        assertEquals(2, buttons.map { it.fetchSemanticsNode().positionInRoot.y }.distinct().size)
     }
 
     @Test fun transparencyUsesTenPercentIncrements() {
