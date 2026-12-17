@@ -14,7 +14,9 @@ import org.robolectric.annotation.Config
 class AppearancePrefsTest {
     @Test fun defaultDoesNotOverwriteAPreviouslyChosenTheme() {
         val context: Context = RuntimeEnvironment.getApplication()
-        assertEquals("sakura", UiPrefs.paletteKey(context))
+        assertEquals("wine", UiPrefs.paletteKey(context))
+        UiPrefs.setPaletteKey(context, "sakura")
+        assertEquals("wine", UiPrefs.paletteKey(context))
         UiPrefs.setPaletteKey(context, "gemini")
         assertEquals("gemini", UiPrefs.paletteKey(context))
     }

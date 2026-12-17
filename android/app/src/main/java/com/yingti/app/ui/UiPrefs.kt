@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * UI 偏好（普通 SharedPreferences，非敏感数据）：
  * - 深色/亮色模式（默认跟随系统首启，之后手动切换持久化）
- * - 主题（仅未指定主题时使用绯樱）
+ * - 主题（仅未指定主题时使用浆果红）
  * - 开发者模式（默认开启：主页面显示协议调试 HEX 入口；关闭后完全隐藏）
  */
 object UiPrefs {
@@ -33,7 +33,8 @@ object UiPrefs {
     }
 
     fun paletteKey(context: Context): String =
-        prefs(context).getString(KEY_PALETTE, DEFAULT_THEME) ?: DEFAULT_THEME
+        prefs(context).getString(KEY_PALETTE, DEFAULT_THEME)
+            ?.takeIf { key -> YingtiPalettes.any { it.key == key } } ?: DEFAULT_THEME
 
     fun setPaletteKey(context: Context, key: String) {
         prefs(context).edit().putString(KEY_PALETTE, key).apply()

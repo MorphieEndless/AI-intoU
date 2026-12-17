@@ -23,7 +23,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class PageBackground {
+internal class PageBackground(prefs: android.content.SharedPreferences) {
+    var transparency by mutableFloatStateOf(prefs.getFloat("wallpaperTransparency", .8f))
+    var bubbleTransparency by mutableFloatStateOf(prefs.getFloat("bubbleTransparency", 0f))
+    var edit: () -> Unit = {}
     var image by mutableStateOf<ImageBitmap?>(null)
     var busy by mutableStateOf(true)
     var choose: () -> Unit = {}
@@ -34,15 +37,23 @@ internal class PageBackground {
 @Composable
 internal fun rememberPageBackground(): PageBackground {
     val context = LocalContext.current.applicationContext
-    val state = remember { PageBackground() }
+    val prefs = remember { context.getSharedPreferences("yingti_ui", Context.MODE_PRIVATE) }
+    val state = remember { PageBackground(prefs) }
+    LaunchedEffect(state.transparency, state.bubbleTransparency) {
+        kotlinx.coroutines.delay(120)
+        prefs.edit().putFloat("wallpaperTransparency", state.transparency)
+            .putFloat("bubbleTransparency", state.bubbleTransparency).apply()
+    }
+    var pending by remember { mutableStateOf<Bitmap?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    val store = remember { BackgroundStore(context) }
     val scope = rememberCoroutineScope()
-    fun update(operation: () -> Bitmap?) {
+    fun update(preview: Boolean = false, operation: () -> Bitmap?) {
         state.busy = true
         scope.launch {
             try {
-                state.image = withContext(Dispatchers.IO) {
-                    imageLock.withLock { operation()?.asImageBitmap() }
-                }
+                val result = withContext(Dispatchers.IO) { imageLock.withLock { operation() } }
+                if (preview) pending = result else state.image = result?.asImageBitmap()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -52,13 +63,35 @@ internal fun rememberPageBackground(): PageBackground {
             }
         }
     }
-    val store = remember { BackgroundStore(context) }
-    LaunchedEffect(store) { update { store.load() } }
+    fun savedCrop() = CropSettings(prefs.getFloat("cropZoom", 1f), prefs.getFloat("cropX", .5f), prefs.getFloat("cropY", .5f))
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val aspect = config.screenWidthDp.toFloat() / config.screenHeightDp.coerceAtLeast(1)
+    LaunchedEffect(store) { update { store.load()?.let { savedCrop().applyTo(it, prefs.getFloat("cropRatio", aspect)) } } }
+    pending?.let { source ->
+        CropDialog(source, aspect, if (editing) savedCrop() else CropSettings(),
+            cancel = { pending = null },
+            confirm = { crop ->
+                pending = null
+                val replacing = !editing
+                update {
+                    val result = crop.applyTo(source, aspect)
+                    if (replacing) store.save(source)
+                    prefs.edit().putFloat("cropRatio", aspect).putFloat("cropZoom", crop.zoom)
+                        .putFloat("cropX", crop.x).putFloat("cropY", crop.y).apply()
+                    result
+                }
+            },
+        )
+    }
     val picker = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
-        if (uri != null) update { store.replace(uri) }
+        if (uri != null) {
+            editing = false
+            update(preview = true) { store.decode(uri) }
+        }
     }
     SideEffect {
         state.choose = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+        state.edit = { editing = true; update(preview = true) { store.load() } }
         state.reset = { update { store.clear(); null } }
     }
     return state
@@ -77,8 +110,19 @@ internal class BackgroundStore(private val context: Context) {
 
     fun clear() = file.delete()
 
+    fun save(result: Bitmap) {
+        val out = file.startWrite()
+        try {
+            check(result.compress(Bitmap.CompressFormat.JPEG, 90, out))
+            file.finishWrite(out)
+        } catch (e: Exception) {
+            file.failWrite(out)
+            throw e
+        }
+    }
+
     // 只保存缩小并重新编码的副本，不需要永久 URI 授权，也不保留原图的定位信息。
-    fun replace(uri: Uri): Bitmap {
+    fun decode(uri: Uri): Bitmap {
         val temp = File.createTempFile("wallpaper", ".tmp", context.cacheDir)
         try {
             requireNotNull(context.contentResolver.openInputStream(uri)).use { input ->
@@ -94,16 +138,7 @@ internal class BackgroundStore(private val context: Context) {
                     }
                 }
             }
-            val result = decodeBackground(temp)
-            val out = file.startWrite()
-            try {
-                check(result.compress(Bitmap.CompressFormat.JPEG, 90, out))
-                file.finishWrite(out)
-            } catch (e: Exception) {
-                file.failWrite(out)
-                throw e
-            }
-            return result
+            return decodeBackground(temp)
         } finally {
             temp.delete()
         }

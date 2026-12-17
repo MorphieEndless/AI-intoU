@@ -405,11 +405,6 @@ internal fun ConnectionSettingsScreen(
                 if (background != null) {
                     HorizontalDivider()
                     Text("自定义背景图片", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "图片仅保存在本机，最大 40 MB。背景自动淡化以保持文字清晰。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { background.choose() }, enabled = !background.busy) {
                             Text(if (background.image == null) "选择图片" else "更换图片")
@@ -420,6 +415,11 @@ internal fun ConnectionSettingsScreen(
                             }
                         }
                     }
+                    if (background.image != null) {
+                        TextButton(onClick = { background.edit() }, enabled = !background.busy) { Text("重新裁切") }
+                        TransparencySlider("底图透明度", background.transparency) { background.transparency = it }
+                    }
+                    TransparencySlider("气泡透明度", background.bubbleTransparency) { background.bubbleTransparency = it }
                 }
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -438,11 +438,6 @@ internal fun ConnectionSettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("记录日志", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "关闭后不再记录新操作，已有日志保留，使用频率仍会统计。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
                     }
                     Switch(
                         checked = recording,
@@ -462,11 +457,6 @@ internal fun ConnectionSettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("实验性功能", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "开启后可试用开发中的功能。本版暂无可试用项目。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                     Switch(
                         checked = experiments,
@@ -501,7 +491,7 @@ internal fun ConnectionSettingsScreen(
             // 新增：破坏性操作卡片（微微标红以示警告）
             Surface(
                 shape = PageStyle.cardShape,
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f * LocalBubbleAlpha.current),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
             ) {
                 Column(
@@ -600,7 +590,7 @@ internal fun McpCopyFieldRow(
 
 @Composable
 internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = PageStyle.cardShape, tonalElevation = 1.dp) {
+    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(
             Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -92,7 +92,10 @@ class MainActivity : ComponentActivity() {
             var experiments by remember { mutableStateOf(UiPrefs.experiments(context)) }
             var devMode by remember { mutableStateOf(UiPrefs.devMode(context)) }
             val background = rememberPageBackground()
-            YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey, wallpaper = background.image) {
+            YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey, wallpaper = background.image,
+                wallpaperOpacity = 1f - background.transparency,
+                bubbleOpacity = 1f - background.bubbleTransparency,
+            ) {
                 val scope = rememberCoroutineScope()
                 val bridge by AppState.state.collectAsStateWithLifecycle()
                 val serviceRunning = bridge.serviceRunning

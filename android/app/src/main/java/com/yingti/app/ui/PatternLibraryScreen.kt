@@ -444,7 +444,7 @@ internal fun PatternCard(
             .fillMaxWidth()
             .testTag("card-${p.id}"),
         shape = PageStyle.cardShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current),
         border = BorderStroke(
             width = if (playing) 1.5.dp else 1.dp,
             color = if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)

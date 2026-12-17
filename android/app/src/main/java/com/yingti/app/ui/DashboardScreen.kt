@@ -161,7 +161,7 @@ fun DashboardScreen(
                 StatusCard(Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus)
             }
 
-            Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+            Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
                 Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 设备卡头部：设备名 + 状态在左，红色急停按钮固定在右上角（v0.11.1 起）。
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,7 +308,7 @@ private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.ve
     Surface(
         modifier = modifier,
         shape = PageStyle.cardShape,
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,
     ) {
         Column(Modifier.padding(PageStyle.cardPadding)) {
@@ -355,7 +355,7 @@ private fun SuctionCard(
     onSuction: (Double, Int) -> Unit,
     onStopSuction: () -> Unit,
 ) {
-    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface, tonalElevation = 1.dp) {
+    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("吮吸", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -518,7 +518,7 @@ internal fun ProtocolDebugCard(lastMessage: String, onSendRaw: (String) -> Unit)
 
     Surface(
         shape = PageStyle.cardShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,
     ) {
         Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {

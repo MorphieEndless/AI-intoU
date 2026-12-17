@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -18,15 +17,10 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun ThemePicker(dark: Boolean, selected: String, onSelect: (String) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val current = YingtiPalettes.firstOrNull { it.key == selected } ?: FeaturedPalettes.first()
+    val current = YingtiPalettes.firstOrNull { it.key == selected } ?: YingtiPalettes.first()
     Text("主题 · ${current.name}", style = MaterialTheme.typography.labelLarge)
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ThemeGrid(FeaturedPalettes, dark, current.key, onSelect)
-        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (expanded) "收起更多主题" else "更多主题")
-        }
-        if (expanded) ThemeGrid(ClassicPalettes, dark, current.key, onSelect)
+        ThemeGrid(YingtiPalettes, dark, current.key, onSelect)
     }
 }
 

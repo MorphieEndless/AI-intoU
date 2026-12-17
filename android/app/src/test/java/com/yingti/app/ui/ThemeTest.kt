@@ -9,14 +9,12 @@ class ThemeTest {
     @Test fun themeDisplayNamesAreUpdated() {
         assertEquals(
             listOf("浆果红", "雾霾蓝", "青松绿", "蜂蜜黄", "烟熏紫", "Gemini", "DeepSeek", "ChatGPT", "Claude"),
-            ClassicPalettes.map { it.name }
+            YingtiPalettes.map { it.name }
         )
     }
 
     @Test fun paletteKeysStayCompatibleAndUnique() {
-        assertEquals(listOf("wine", "blue", "green", "yellow", "purple", "gemini", "deepseek", "chatgpt", "claude"), ClassicPalettes.map { it.key })
-        assertEquals(listOf("绯樱", "青瓷", "雾蓝", "墨白"), FeaturedPalettes.map { it.name })
-        assertEquals(YingtiPalettes.size, YingtiPalettes.distinctBy { it.key }.size)
+        assertEquals(listOf("wine", "blue", "green", "yellow", "purple", "gemini", "deepseek", "chatgpt", "claude"), YingtiPalettes.map { it.key })
     }
 
     @Test fun originalPalettesAreUnchanged() {
