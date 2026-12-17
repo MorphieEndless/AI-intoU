@@ -29,18 +29,11 @@ fun ActivityScreen(
     var source by remember { mutableStateOf<OperationSource?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     // 页头（标题、热力图、筛选）固定，只有下方日志列表滚动。
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("日志", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(
-                onClick = { confirmClear = true },
-                enabled = history.events.isNotEmpty(),
-                modifier = Modifier.testTag("log-clear"),
-            ) { Text("清空") }
+    TabPage("日志", actions = {
+        HeaderAction("清空", Modifier.testTag("log-clear"), enabled = history.events.isNotEmpty()) {
+            confirmClear = true
         }
+    }) {
         UsageHeatmap(history.days)
         if (!history.recording) {
             Text(

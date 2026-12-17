@@ -116,49 +116,26 @@ fun DashboardScreen(
         state.suctionIntensity > 0 && it.mode == state.suctionMode && it.level == state.suctionIntensity
     }
 
-    Scaffold(
-        topBar = {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SakuraLogo(Modifier.size(24.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Text(
-                        server.removePrefix("https://").ifBlank { "未登录" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(onClick = onToggleTheme) {
-                    Icon(
-                        if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        if (darkTheme) "切换亮色" else "切换深色",
-                    )
-                }
-                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "连接设置") }
-                IconButton(onClick = onLogout) { Icon(Icons.Outlined.Logout, "清除凭证并退出") }
-                // v0.11.1: 红色急停已从顶栏移入设备卡右上角（见下），顶栏只留 3 个图标。
-            }
+    TabPage(stringResource(R.string.app_name), showLogo = true, actions = {
+        IconButton(onClick = onToggleTheme) {
+            Icon(
+                if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                if (darkTheme) "切换亮色" else "切换深色",
+            )
         }
-    ) { padding ->
+        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "设置") }
+        IconButton(onClick = onLogout) { Icon(Icons.Outlined.Logout, "清除凭证并退出") }
+    }) {
         Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PageStyle.gap)) {
                 StatusCard(Modifier.weight(1f), Icons.Outlined.Bluetooth, "蓝牙", state.bleStatus)
-                StatusCard(Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus)
+                StatusCard(
+                    Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus,
+                    server.removePrefix("https://").ifBlank { "未登录" },
+                )
             }
 
             Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
@@ -304,9 +281,9 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String) {
+private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String, subtitle: String? = null) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.fillMaxHeight(),
         shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,
@@ -335,6 +312,13 @@ private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.ve
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (subtitle != null) {
+                Text(
+                    subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
         }

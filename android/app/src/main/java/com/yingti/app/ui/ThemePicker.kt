@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun ThemePicker(dark: Boolean, selected: String, onSelect: (String) -> Unit) {
     val current = YingtiPalettes.firstOrNull { it.key == selected } ?: YingtiPalettes.first()
-    Text("主题 · ${current.name}", style = MaterialTheme.typography.labelLarge)
+    Text("配色主题", style = MaterialTheme.typography.labelLarge)
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemeGrid(YingtiPalettes, dark, current.key, onSelect)
     }

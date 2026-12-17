@@ -340,7 +340,6 @@ class MainActivity : ComponentActivity() {
                                         loading = loading,
                                         status = connectionStatus,
                                         error = connectionError,
-                                        canCancel = false,
                                         darkTheme = darkTheme,
                                         paletteKey = paletteKey,
                                         devMode = devMode,
@@ -370,11 +369,6 @@ class MainActivity : ComponentActivity() {
                                             if (serviceRunning || configured) RelayService.send(context, RelayService.ACTION_OVERLAY_REFRESH)
                                         },
                                         onRequestOverlayPermission = ::requestOverlayPermission,
-                                        onCancel = {
-                                            connectionStatus = null
-                                            connectionError = null
-                                            screen = AppScreen.DASHBOARD
-                                        },
                                         onSave = { config, password, rememberPassword ->
                                             saveAndStart(config, password, rememberPassword)
                                         },

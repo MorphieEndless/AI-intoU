@@ -23,7 +23,6 @@ fun AppNavigation(screen: AppScreen, onScreen: (AppScreen) -> Unit, content: @Co
     // Sub-pages of 设置 go back to 设置; every other tab goes back to 玩具.
     BackHandler(screen != AppScreen.DASHBOARD) { onScreen(screen.parentTab.takeIf { it != screen } ?: AppScreen.DASHBOARD) }
     Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar {
                 val tabs = listOf(
@@ -47,20 +46,21 @@ fun AppNavigation(screen: AppScreen, onScreen: (AppScreen) -> Unit, content: @Co
 
 @Composable
 fun PatternLibraryPlaceholder(onSettings: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(48.dp))
-        Text("先连接你的服务器", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "波形库需要与你的云端服务器同步。请先到设置填写服务器地址与凭证，保存后即可查看云端波形库并重放。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onSettings) { Text("打开设置") }
+    TabPage("波形库") {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("先连接你的服务器", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "波形库需要与你的云端服务器同步。请先到设置填写服务器地址与凭证，保存后即可查看云端波形库并重放。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onSettings) { Text("打开设置") }
+        }
     }
 }
 
@@ -77,17 +77,32 @@ fun SettingsPages(
 ) {
     var debug by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(devMode) { if (!devMode) debug = false }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            // 管理页：owner 账号可见，与开发者模式无关（开发者模式只控制协议调试）。
-            if (showAdmin && !debug) TextButton(onClick = onAdmin) { Text("管理") }
-            if (devMode) TextButton(onClick = { debug = !debug }) { Text(if (debug) "返回设置" else "协议调试") }
-            if (configured) TextButton(onClick = onLogout) { Text("退出连接") }
-        }
-        Box(Modifier.weight(1f)) {
-            if (debug && devMode) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+    var expanded by remember { mutableStateOf(false) }
+    BackHandler(debug && devMode) { debug = false }
+    if (debug && devMode) {
+        TabPage("协议调试", actions = { HeaderAction("返回设置") { debug = false } }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 ProtocolDebugCard(lastMessage, onRaw)
-            } else settings()
+            }
         }
+    } else {
+        TabPage("设置", actions = {
+            if (showAdmin || devMode || configured) {
+                Box {
+                    HeaderAction("更多") { expanded = true }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        if (showAdmin) DropdownMenuItem(
+                            text = { Text("管理") }, onClick = { expanded = false; onAdmin() },
+                        )
+                        if (devMode) DropdownMenuItem(
+                            text = { Text("协议调试") }, onClick = { expanded = false; debug = true },
+                        )
+                        if (configured) DropdownMenuItem(
+                            text = { Text("退出连接") }, onClick = { expanded = false; onLogout() },
+                        )
+                    }
+                }
+            }
+        }) { settings() }
     }
 }

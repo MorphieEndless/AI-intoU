@@ -1,0 +1,88 @@
+package com.yingti.app.ui
+
+import android.app.Application
+import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import org.robolectric.RuntimeEnvironment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import com.yingti.app.BridgeState
+import com.yingti.app.history.ActivityHistory
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class)
+class TabLayoutTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun headerAndFirstContentStayAligned() {
+        val tab = mutableStateOf(0)
+        compose.setContent {
+            MaterialTheme {
+                when (tab.value) {
+                    0 -> DashboardScreen(BridgeState(), "", false, false, {}, {}, {}, {}, {}, {})
+                    1 -> PatternLibraryPlaceholder {}
+                    2 -> ActivityScreen(ActivityHistory())
+                    else -> SettingsPages(true, true, "", {}, {}, showAdmin = true) {}
+                }
+            }
+        }
+        for (i in 0..3) {
+            compose.runOnIdle { tab.value = i }
+            compose.onNodeWithTag("tab-header").assertHeightIsEqualTo(64.dp)
+            compose.onNodeWithTag("tab-content").assertTopPositionInRootIsEqualTo(72.dp)
+                .assertLeftPositionInRootIsEqualTo(20.dp)
+            compose.onNodeWithTag("tab-title").assertLeftPositionInRootIsEqualTo(20.dp)
+        }
+    }
+
+    @Test fun imageButtonsStayTogetherAndKeepTheirCallbacks() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val actions = mutableListOf<String>()
+        val background = PageBackground(context.getSharedPreferences("layout", Context.MODE_PRIVATE)).apply {
+            image = ImageBitmap(4, 4)
+            busy = false
+            choose = { actions.add("choose") }
+            edit = { actions.add("edit") }
+            reset = { actions.add("reset") }
+        }
+        val width = mutableStateOf(280.dp)
+        compose.setContent {
+            MaterialTheme { Column(Modifier.width(width.value)) { BackgroundActions(background) } }
+        }
+        val buttons = listOf("更换图片", "重新裁切", "恢复默认").map { compose.onNodeWithText(it) }
+        assertEquals(1, buttons.map { it.fetchSemanticsNode().positionInRoot.y }.distinct().size)
+        buttons.forEach { it.performClick() }
+        compose.runOnIdle {
+            assertEquals(listOf("choose", "edit", "reset"), actions)
+            width.value = 200.dp
+        }
+        assertEquals(3, buttons.map { it.fetchSemanticsNode().positionInRoot.y }.distinct().size)
+    }
+
+    @Test fun transparencyUsesTenPercentIncrements() {
+        val value = mutableStateOf(transparencyStep(.27f))
+        compose.setContent {
+            MaterialTheme { Column {
+                TransparencySlider("气泡透明度", value.value) { value.value = it }
+            } }
+        }
+        compose.onNodeWithText("30%").assertExists()
+        compose.onNodeWithContentDescription("气泡透明度").assertRangeInfoEquals(androidx.compose.ui.semantics.ProgressBarRangeInfo(.3f, 0f..1f, 9))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(.78f) }
+        assertEquals(.8f, value.value, .001f)
+        compose.onNodeWithText("80%").assertExists()
+    }
+}

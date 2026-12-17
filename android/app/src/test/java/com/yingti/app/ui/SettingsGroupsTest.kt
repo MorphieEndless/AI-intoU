@@ -24,14 +24,16 @@ class SettingsGroupsTest {
             MaterialTheme {
                 ConnectionSettingsScreen(
                     initialConfig = ConnectionConfig("https://example.com"),
-                    loading = false, status = null, error = null, canCancel = false,
+                    loading = false, status = null, error = null,
                     configured = true, darkTheme = false, paletteKey = "wine", devMode = false,
                     onDarkThemeChange = {}, onPaletteChange = {}, onDevModeChange = {},
-                    onCancel = {}, onSave = { _, _, _ -> }, onCopy = { _, _ -> },
+                    onSave = { _, _, _ -> }, onCopy = { _, _ -> },
                     experiments = experiments.value, onExperimentsChange = { experiments.value = it },
                 )
             }
         }
+        compose.onNodeWithText("配色主题").assertExists()
+        compose.onNodeWithText("主题 ·", substring = true).assertDoesNotExist()
         val groups = listOf("登录认证", "AI 接入", "外观与悬浮球", "数据管理", "开发者选项", "关于", "破坏性操作")
         val positions = groups.map { compose.onNodeWithText(it).fetchSemanticsNode().positionInRoot.y }
         assertTrue(positions.zipWithNext().all { (a, b) -> a < b })

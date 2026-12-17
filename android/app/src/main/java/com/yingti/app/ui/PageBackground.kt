@@ -24,8 +24,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal class PageBackground(prefs: android.content.SharedPreferences) {
-    var transparency by mutableFloatStateOf(prefs.getFloat("wallpaperTransparency", .8f))
-    var bubbleTransparency by mutableFloatStateOf(prefs.getFloat("bubbleTransparency", 0f))
+    var transparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("wallpaperTransparency", .8f)))
+    var bubbleTransparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("bubbleTransparency", 0f)))
     var edit: () -> Unit = {}
     var image by mutableStateOf<ImageBitmap?>(null)
     var busy by mutableStateOf(true)

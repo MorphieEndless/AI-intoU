@@ -8,6 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntOffset
@@ -18,12 +21,47 @@ import androidx.compose.ui.window.DialogProperties
 import kotlin.math.roundToInt
 
 @Composable
+internal fun BackgroundActions(background: PageBackground) {
+    val actions = if (background.image == null) {
+        listOf("选择图片" to background.choose)
+    } else {
+        listOf("更换图片" to background.choose, "重新裁切" to background.edit, "恢复默认" to background.reset)
+    }
+    @Composable
+    fun Action(label: String, action: () -> Unit, modifier: Modifier) {
+        OutlinedButton(
+            onClick = action, enabled = !background.busy,
+            modifier = modifier, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+        ) { Text(label) }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val buttonWidth = (64 * LocalDensity.current.fontScale + 12).dp
+        if (actions.size > 1 && maxWidth < buttonWidth * 3 + 16.dp) {
+            Column(Modifier.fillMaxWidth()) {
+                actions.forEach { (label, action) -> Action(label, action, Modifier.fillMaxWidth()) }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                actions.forEach { (label, action) -> Action(label, action, Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+internal fun transparencyStep(value: Float) = (value.coerceIn(0f, 1f) * 10).roundToInt() / 10f
+
+@Composable
 internal fun TransparencySlider(label: String, value: Float, change: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label)
         Text("${(value * 100).roundToInt()}%")
     }
-    Slider(value, onValueChange = change)
+    Slider(
+        value = value,
+        onValueChange = { change(transparencyStep(it)) },
+        steps = 9,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+    )
 }
 
 internal data class CropSettings(val zoom: Float = 1f, val x: Float = .5f, val y: Float = .5f) {
@@ -72,7 +110,7 @@ internal fun CropDialog(
                             srcSize = area, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
                     }
                 }
-                Text("拖动取景 · 双指缩放", style = MaterialTheme.typography.bodySmall)
+                Text("拖动取景，双指缩放", style = MaterialTheme.typography.bodySmall)
                 Slider(crop.zoom, onValueChange = { crop = crop.copy(zoom = it) }, valueRange = 1f..5f)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = cancel) { Text("取消") }
