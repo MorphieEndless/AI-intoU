@@ -130,7 +130,7 @@ fun DashboardScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
         ) {
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PageStyle.gap)) {
+            Row(Modifier.testTag("connection-cards").height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PageStyle.gap)) {
                 StatusCard(Modifier.weight(1f), Icons.Outlined.Bluetooth, "蓝牙", state.bleStatus)
                 StatusCard(
                     Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus,

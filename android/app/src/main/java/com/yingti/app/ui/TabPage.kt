@@ -48,7 +48,7 @@ internal fun HeaderAction(
         contentPadding = PaddingValues(0.dp),
     ) {
         Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
-            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(label, Modifier.testTag("header-action-label"), style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
 }

@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], application = Application::class)
@@ -39,15 +40,30 @@ class TabLayoutTest {
                 }
             }
         }
+        var actionBounds: androidx.compose.ui.geometry.Rect? = null
         for (i in 0..3) {
             compose.runOnIdle { tab.value = i }
             compose.onNodeWithTag("tab-header").assertHeightIsEqualTo(64.dp)
             compose.onNodeWithTag("tab-content").assertTopPositionInRootIsEqualTo(72.dp)
                 .assertLeftPositionInRootIsEqualTo(20.dp)
             compose.onNodeWithTag("tab-title").assertLeftPositionInRootIsEqualTo(20.dp)
+            if (i == 0 || i == 2) {
+                compose.onNodeWithTag(if (i == 0) "connection-cards" else "usage-heatmap")
+                    .assertTopPositionInRootIsEqualTo(72.dp).assertLeftPositionInRootIsEqualTo(20.dp)
+            }
+            if (i >= 2) {
+                val bounds = compose.onNodeWithTag("header-action-label", useUnmergedTree = true)
+                    .fetchSemanticsNode().boundsInRoot
+                actionBounds?.let {
+                    assertEquals(it.right, bounds.right, 1f)
+                    assertEquals(it.center.y, bounds.center.y, 1f)
+                }
+                actionBounds = bounds
+            }
         }
     }
 
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test fun imageButtonsStayTogetherAndKeepTheirCallbacks() {
         val context: Context = RuntimeEnvironment.getApplication()
         val actions = mutableListOf<String>()

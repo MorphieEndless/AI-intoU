@@ -299,6 +299,7 @@ internal fun LibraryFilters(selected: String, onSelect: (String) -> Unit) {
     }
 
     Surface(
+        modifier = Modifier.testTag("wave-filters"),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         shape = RoundedCornerShape(24.dp),
     ) {
