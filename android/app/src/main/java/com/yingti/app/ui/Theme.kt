@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -517,24 +516,6 @@ fun Modifier.yingtiPageBackground(scheme: ColorScheme, paletteKey: String): Modi
     onDrawBehind(pagePaint(scheme, paletteKey, size))
 }
 
-internal val LocalLightWallpaper = compositionLocalOf { false }
-
-// 浅色壁纸模式下，透过卡片的图片可以比浅色主题的标准背景暗得多。
-// 保留各主题的色相，用更深的强调色绘制小字和操作，避免明黄、浅粉等贴近背景。
-internal fun ColorScheme.wallpaperColors(visible: Boolean): ColorScheme {
-    if (!visible || surface.luminance() < .5f) return this
-    fun ink(color: Color): Color {
-        var result = color
-        while (result.luminance() > .065f) result = lerp(result, Color.Black, .08f)
-        return result
-    }
-    return copy(
-        primary = ink(primary), onPrimary = Color.White,
-        secondary = ink(secondary), onSecondary = Color.White,
-        onSurfaceVariant = lerp(onSurfaceVariant, onSurface, .6f),
-    )
-}
-
 @Composable
 fun YingtiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -542,18 +523,14 @@ fun YingtiTheme(
     wallpaper: ImageBitmap? = null,
     wallpaperOpacity: Float = .2f,
     bubbleOpacity: Float = 1f,
-    glassStrength: Float = 0f,
+    frosted: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = YingtiPalettes.firstOrNull { it.key == paletteKey } ?: Wine
     val scheme = if (darkTheme) palette.dark else palette.light
     // 渐变画在主题根容器上；把 background 置为透明，让各页 Scaffold 透出渐变而不必逐个改背景。
-    val visible = wallpaper != null && wallpaperOpacity > 0f
-    val lightWallpaper = visible && !darkTheme
-    val transparentBackground = remember(scheme, visible) {
-        scheme.wallpaperColors(visible).copy(background = Color.Transparent)
-    }
-    val blurred = rememberBlurredWallpaper(wallpaper, glassStrength)
+    val transparentBackground = scheme.copy(background = Color.Transparent)
+    val blurred = rememberBlurredWallpaper(if (frosted) wallpaper else null)
     var viewport by remember { mutableStateOf<Pair<Offset, IntSize>?>(null) }
     val frost = remember(blurred, viewport, scheme, wallpaperOpacity) {
         val frame = viewport
@@ -565,7 +542,7 @@ fun YingtiTheme(
     }
     CompositionLocalProvider(
         LocalYingtiPaletteKey provides palette.key, LocalBubbleAlpha provides bubbleOpacity,
-        LocalFrost provides frost, LocalLightWallpaper provides lightWallpaper,
+        LocalFrost provides frost,
     ) {
         MaterialTheme(
             colorScheme = transparentBackground,
@@ -578,18 +555,6 @@ fun YingtiTheme(
                         modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop,
                         alpha = wallpaperOpacity,
                     )
-                }
-                if (lightWallpaper) {
-                    // 只在顶栏下铺柔和的亮色渐变，不改变壁纸文件或标题布局。
-                    Box(Modifier.matchParentSize().drawWithCache {
-                        val wash = Brush.verticalGradient(
-                            0f to scheme.surface.copy(alpha = .86f * wallpaperOpacity),
-                            .46f to scheme.surface.copy(alpha = .70f * wallpaperOpacity),
-                            1f to Color.Transparent,
-                            endY = 100.dp.toPx(),
-                        )
-                        onDrawBehind { drawRect(wash) }
-                    })
                 }
                 content()
             }

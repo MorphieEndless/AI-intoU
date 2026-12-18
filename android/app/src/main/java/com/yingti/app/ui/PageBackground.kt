@@ -24,14 +24,12 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal class PageBackground(private val prefs: android.content.SharedPreferences) {
-    var glassStrength by mutableFloatStateOf(transparencyStep(prefs.getFloat("glassStrength", 0f)))
+    var frosted by mutableStateOf(prefs.getBoolean("frostedGlass", false))
         private set
 
-    fun changeGlassStrength(value: Float) {
-        val step = transparencyStep(value)
-        if (step == glassStrength) return
-        glassStrength = step
-        prefs.edit().putFloat("glassStrength", step).remove("frostedGlass").apply()
+    fun changeFrosted(enabled: Boolean) {
+        frosted = enabled
+        prefs.edit().putBoolean("frostedGlass", enabled).apply()
     }
 
     var transparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("wallpaperTransparency", .8f)))

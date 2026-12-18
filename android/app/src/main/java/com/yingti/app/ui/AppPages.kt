@@ -50,14 +50,6 @@ private val mainTabs = listOf(
 private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
-    val lightWallpaper = LocalLightWallpaper.current
-    val selectedFill = if (lightWallpaper) colors.primary else colors.primaryContainer
-    val selectedInk = if (lightWallpaper) colors.onPrimary else colors.onPrimaryContainer
-    val opacity = when {
-        lightWallpaper -> .80f
-        LocalFrost.current != null -> .78f
-        else -> .94f
-    }
     // Scaffold 为整个底栏（含留白和系统手势区）预留高度，列表末项仍然可以完整显示。
     Surface(
         modifier = Modifier
@@ -67,9 +59,9 @@ private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit
             .fillMaxWidth()
             .testTag("floating-navigation")
             .shadow(3.dp, shape, clip = false)
-            .wallpaperBlur(shape),
+            .frostedBackground(shape),
         shape = shape,
-        color = colors.surfaceContainer.copy(alpha = opacity),
+        color = colors.surfaceContainer.copy(alpha = if (LocalFrost.current != null) .78f else .94f),
         border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
     ) {
         Row(
@@ -82,12 +74,12 @@ private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit
                 val emphasis by animateFloatAsState(
                     if (selected) 1f else 0f, animationSpec = tween(160), label = "tab highlight",
                 )
-                val ink = if (selected) selectedInk else colors.onSurfaceVariant
+                val ink = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
                 Column(
                     modifier = Modifier.weight(1f)
                         .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(selectedFill.copy(alpha = emphasis))
+                        .background(colors.primaryContainer.copy(alpha = emphasis))
                         .selectable(selected, role = Role.Tab, onClick = { onScreen(target) })
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
