@@ -7,7 +7,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -471,7 +477,7 @@ fun yingtiSakuraCore(primary: Color, dark: Boolean): Color {
  * 页面渐变背景：Gemini 按图标配色走粉(左上)→蓝(右下)对角双色；
  * 其余版式以主题主色/辅色的柔光叠在底色上，避免生硬色块。
  */
-fun Modifier.yingtiPageBackground(scheme: ColorScheme, paletteKey: String): Modifier = drawWithCache {
+private fun pagePaint(scheme: ColorScheme, paletteKey: String, size: Size): DrawScope.() -> Unit {
     val w = size.width
     val h = size.height
     val dark = scheme.surface.luminance() < 0.5f
@@ -489,30 +495,25 @@ fun Modifier.yingtiPageBackground(scheme: ColorScheme, paletteKey: String): Modi
             end = Offset(w, h),
         )
     } else null
-    onDrawBehind {
+    val top = Brush.radialGradient(
+        listOf(glowPrimary, Color.Transparent), Offset(w * 0.06f, -h * 0.14f), span * 1.05f,
+    )
+    val right = Brush.radialGradient(
+        listOf(glowSecondary, Color.Transparent), Offset(w * 0.92f, -h * 0.10f), span * 0.85f,
+    )
+    val bottom = Brush.radialGradient(
+        listOf(glowSecondary, Color.Transparent), Offset(w, h * 1.05f), span * 0.75f,
+    )
+    return {
         if (geminiWash != null) drawRect(geminiWash) else drawRect(scheme.background)
-        drawRect(
-            Brush.radialGradient(
-                colors = listOf(glowPrimary, Color.Transparent),
-                center = Offset(w * 0.06f, -h * 0.14f),
-                radius = span * 1.05f,
-            )
-        )
-        drawRect(
-            Brush.radialGradient(
-                colors = listOf(glowSecondary, Color.Transparent),
-                center = Offset(w * 0.92f, -h * 0.10f),
-                radius = span * 0.85f,
-            )
-        )
-        drawRect(
-            Brush.radialGradient(
-                colors = listOf(glowSecondary, Color.Transparent),
-                center = Offset(w, h * 1.05f),
-                radius = span * 0.75f,
-            )
-        )
+        drawRect(top)
+        drawRect(right)
+        drawRect(bottom)
     }
+}
+
+fun Modifier.yingtiPageBackground(scheme: ColorScheme, paletteKey: String): Modifier = drawWithCache {
+    onDrawBehind(pagePaint(scheme, paletteKey, size))
 }
 
 @Composable
@@ -522,18 +523,32 @@ fun YingtiTheme(
     wallpaper: ImageBitmap? = null,
     wallpaperOpacity: Float = .2f,
     bubbleOpacity: Float = 1f,
+    frosted: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val palette = YingtiPalettes.firstOrNull { it.key == paletteKey } ?: Wine
     val scheme = if (darkTheme) palette.dark else palette.light
     // 渐变画在主题根容器上；把 background 置为透明，让各页 Scaffold 透出渐变而不必逐个改背景。
     val transparentBackground = scheme.copy(background = Color.Transparent)
-    androidx.compose.runtime.CompositionLocalProvider(LocalYingtiPaletteKey provides palette.key, LocalBubbleAlpha provides bubbleOpacity) {
+    val blurred = rememberBlurredWallpaper(if (frosted) wallpaper else null)
+    var viewport by remember { mutableStateOf<Pair<Offset, IntSize>?>(null) }
+    val frost = remember(blurred, viewport, scheme, wallpaperOpacity) {
+        val frame = viewport
+        if (blurred == null || frame == null || wallpaperOpacity <= 0f) null
+        else FrostLayer(blurred, wallpaperOpacity, frame.first, frame.second, pagePaint(scheme, palette.key, frame.second.toSize()))
+    }
+    val measure = if (blurred == null) Modifier else Modifier.onGloballyPositioned {
+        viewport = it.positionInRoot() to it.size
+    }
+    CompositionLocalProvider(
+        LocalYingtiPaletteKey provides palette.key, LocalBubbleAlpha provides bubbleOpacity,
+        LocalFrost provides frost,
+    ) {
         MaterialTheme(
             colorScheme = transparentBackground,
             typography = Typography(),
         ) {
-            Box(Modifier.fillMaxSize().yingtiPageBackground(scheme, palette.key)) {
+            Box(Modifier.fillMaxSize().then(measure).yingtiPageBackground(scheme, palette.key)) {
                 if (wallpaper != null) {
                     Image(
                         bitmap = wallpaper, contentDescription = null,

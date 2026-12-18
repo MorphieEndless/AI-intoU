@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.testTag
 import com.yingti.app.BuildConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -396,6 +398,7 @@ internal fun ConnectionSettingsScreen(
                     TransparencySlider("底图透明度", background.transparency) { background.transparency = it }
                 }
                 TransparencySlider("气泡透明度", background.bubbleTransparency) { background.bubbleTransparency = it }
+                if (background.image != null) FrostedGlassSwitch(background)
             }
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -466,6 +469,7 @@ internal fun ConnectionSettingsScreen(
 
         // 新增：破坏性操作卡片（微微标红以示警告）
         Surface(
+            modifier = Modifier.frostedBackground(),
             shape = PageStyle.cardShape,
             color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f * LocalBubbleAlpha.current),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
@@ -564,8 +568,21 @@ internal fun McpCopyFieldRow(
 }
 
 @Composable
+internal fun FrostedGlassSwitch(background: PageBackground) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
+            value = background.frosted, role = Role.Switch, onValueChange = background::changeFrosted,
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("毛玻璃", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = background.frosted, onCheckedChange = null)
+    }
+}
+
+@Composable
 internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
+    Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(
             Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),

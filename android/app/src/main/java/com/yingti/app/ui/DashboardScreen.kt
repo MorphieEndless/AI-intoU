@@ -138,7 +138,7 @@ fun DashboardScreen(
                 )
             }
 
-            Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
+            Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
                 Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 设备卡头部：设备名 + 状态在左，红色急停按钮固定在右上角（v0.11.1 起）。
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -283,7 +283,7 @@ fun DashboardScreen(
 @Composable
 private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String, subtitle: String? = null) {
     Surface(
-        modifier = modifier.fillMaxHeight(),
+        modifier = modifier.fillMaxHeight().frostedBackground(),
         shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,
@@ -339,7 +339,7 @@ private fun SuctionCard(
     onSuction: (Double, Int) -> Unit,
     onStopSuction: () -> Unit,
 ) {
-    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
+    Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("吮吸", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -501,6 +501,7 @@ internal fun ProtocolDebugCard(lastMessage: String, onSendRaw: (String) -> Unit)
     var sentConfirm by remember { mutableStateOf(false) }
 
     Surface(
+        modifier = Modifier.frostedBackground(),
         shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,

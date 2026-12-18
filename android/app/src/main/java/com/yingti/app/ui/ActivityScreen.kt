@@ -98,7 +98,7 @@ private fun LogEntry(event: OperationEvent) {
         Instant.ofEpochMilli(event.time).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"))
     }
-    Surface(shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
+    Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
         Column(Modifier.fillMaxWidth().padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(event.action, style = MaterialTheme.typography.titleMedium)
             Text(
@@ -125,7 +125,7 @@ private fun UsageHeatmap(days: Map<String, Int>) {
         scheme.primary.copy(alpha = .45f), scheme.primary.copy(alpha = .7f), scheme.primary)
     val scroll = rememberScrollState()
     LaunchedEffect(weeks, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Surface(modifier = Modifier.testTag("usage-heatmap"), shape = PageStyle.cardShape, color = scheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
+    Surface(modifier = Modifier.testTag("usage-heatmap").frostedBackground(), shape = PageStyle.cardShape, color = scheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
         Column(Modifier.fillMaxWidth().padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("使用频率", style = MaterialTheme.typography.titleLarge)
             Text("今日 ${days[today.toString()] ?: 0} 次 · 近 7 天 ${(0L..6L).sumOf { days[today.minusDays(it).toString()] ?: 0 }} 次",

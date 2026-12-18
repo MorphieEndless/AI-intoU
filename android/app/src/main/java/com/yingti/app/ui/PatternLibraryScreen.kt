@@ -432,7 +432,8 @@ internal fun PatternCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("card-${p.id}"),
+            .testTag("card-${p.id}")
+            .frostedBackground(),
         shape = PageStyle.cardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current),
         border = BorderStroke(

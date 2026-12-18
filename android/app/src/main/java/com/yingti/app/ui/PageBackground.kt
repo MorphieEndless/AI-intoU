@@ -23,7 +23,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal class PageBackground(prefs: android.content.SharedPreferences) {
+internal class PageBackground(private val prefs: android.content.SharedPreferences) {
+    var frosted by mutableStateOf(prefs.getBoolean("frostedGlass", false))
+        private set
+
+    fun changeFrosted(enabled: Boolean) {
+        frosted = enabled
+        prefs.edit().putBoolean("frostedGlass", enabled).apply()
+    }
+
     var transparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("wallpaperTransparency", .8f)))
     var bubbleTransparency by mutableFloatStateOf(transparencyStep(prefs.getFloat("bubbleTransparency", 0f)))
     var image by mutableStateOf<ImageBitmap?>(null)
