@@ -65,7 +65,6 @@ class OnboardingCardTest {
         compose.setContent {
             MaterialTheme {
                 ConnectionSettingsScreen(
-                    group = SettingsGroup.ABOUT,
                     initialConfig = ConnectionConfig("https://example.com", token = "t"),
                     loading = false,
                     status = null,

@@ -69,7 +69,6 @@ class ActivityScreenTest {
         compose.setContent {
             MaterialTheme {
                 ConnectionSettingsScreen(
-                    group = SettingsGroup.DATA,
                     initialConfig = ConnectionConfig("https://example.com", token = "t"),
                     loading = false,
                     status = null,

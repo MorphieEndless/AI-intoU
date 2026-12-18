@@ -330,14 +330,9 @@ class MainActivity : ComponentActivity() {
                                     { RelayService.sendRaw(context, it) }, ::logout,
                                     showAdmin = configured && isAdmin && connectionConfig.authMode == AuthMode.ACCOUNT,
                                     onAdmin = { screen = AppScreen.ADMIN },
-                                    onOpenAiAccess = {
-                                        aiWelcome = false
-                                        screen = AppScreen.AI_ACCESS
-                                    },
-                                ) { group ->
+                                ) {
                                     val history by app.history.state.collectAsStateWithLifecycle()
                                     ConnectionSettingsScreen(
-                                        group = group,
                                         recording = history.recording,
                                         onRecordingChange = app.history::setRecording,
                                         initialConfig = connectionConfig,
@@ -383,12 +378,15 @@ class MainActivity : ComponentActivity() {
                                             app.patternStats.clear()
                                         },
                                         onRegister = ::registerAndStart,
+                                        onOpenAiAccess = {
+                                            aiWelcome = false
+                                            screen = AppScreen.AI_ACCESS
+                                        },
                                         onCheckUpdate = { screen = AppScreen.UPDATE },
+                                        configured = configured,
                                         onboarding = {
                                             val step = Onboarding.current(configured, toyConnected, aiAccessDone)
-                                            if ((group == SettingsGroup.LOGIN || onboardingReplay != null) &&
-                                                Onboarding.visible(step, onboardingDismissed, replaying = onboardingReplay != null)
-                                            ) {
+                                            if (Onboarding.visible(step, onboardingDismissed, replaying = onboardingReplay != null)) {
                                                 OnboardingCard(
                                                     step = step,
                                                     toyConnected = toyConnected,
