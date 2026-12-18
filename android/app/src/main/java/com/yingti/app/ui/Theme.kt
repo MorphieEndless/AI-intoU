@@ -523,14 +523,14 @@ fun YingtiTheme(
     wallpaper: ImageBitmap? = null,
     wallpaperOpacity: Float = .2f,
     bubbleOpacity: Float = 1f,
-    frosted: Boolean = false,
+    glassStrength: Float = 0f,
     content: @Composable () -> Unit,
 ) {
     val palette = YingtiPalettes.firstOrNull { it.key == paletteKey } ?: Wine
     val scheme = if (darkTheme) palette.dark else palette.light
     // 渐变画在主题根容器上；把 background 置为透明，让各页 Scaffold 透出渐变而不必逐个改背景。
     val transparentBackground = scheme.copy(background = Color.Transparent)
-    val blurred = rememberBlurredWallpaper(if (frosted) wallpaper else null)
+    val blurred = rememberBlurredWallpaper(wallpaper, glassStrength)
     var viewport by remember { mutableStateOf<Pair<Offset, IntSize>?>(null) }
     val frost = remember(blurred, viewport, scheme, wallpaperOpacity) {
         val frame = viewport

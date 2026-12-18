@@ -9,8 +9,6 @@ import androidx.compose.ui.platform.testTag
 import com.yingti.app.BuildConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -398,7 +396,7 @@ internal fun ConnectionSettingsScreen(
                     TransparencySlider("底图透明度", background.transparency) { background.transparency = it }
                 }
                 TransparencySlider("气泡透明度", background.bubbleTransparency) { background.bubbleTransparency = it }
-                if (background.image != null) FrostedGlassSwitch(background)
+                if (background.image != null) GlassStrengthSlider(background)
             }
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -568,16 +566,8 @@ internal fun McpCopyFieldRow(
 }
 
 @Composable
-internal fun FrostedGlassSwitch(background: PageBackground) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(
-            value = background.frosted, role = Role.Switch, onValueChange = background::changeFrosted,
-        ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("毛玻璃", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = background.frosted, onCheckedChange = null)
-    }
+internal fun GlassStrengthSlider(background: PageBackground) {
+    TransparencySlider("毛玻璃强度", background.glassStrength, background::changeGlassStrength)
 }
 
 @Composable

@@ -21,11 +21,15 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 // 在小图上做三次可分离盒式模糊，近似高斯模糊。兼容 Android 8，原图始终保持清晰。
-internal fun blurWallpaper(source: Bitmap): Bitmap {
+internal fun blurWallpaper(source: Bitmap, strength: Float): Bitmap {
+    // 对 256 像素的预览图使用十个独立半径，避免相邻两档四舍五入后看起来一样。
+    val radius = (strength.coerceIn(0f, 1f) * 10).roundToInt()
+    if (radius == 0) return source
     val scale = minOf(1f, 256f / maxOf(source.width, source.height))
     val w = (source.width * scale).roundToInt().coerceAtLeast(1)
     val h = (source.height * scale).roundToInt().coerceAtLeast(1)
@@ -33,7 +37,6 @@ internal fun blurWallpaper(source: Bitmap): Bitmap {
     val pixels = IntArray(w * h)
     small.getPixels(pixels, 0, w, 0, 0, w, h)
     val scratch = IntArray(pixels.size)
-    val radius = (minOf(w, h) / 32f).roundToInt().coerceAtLeast(1)
 
     // 每次按行滑动求平均并转置，两次后恢复方向。按 alpha 加权以免透明图片产生黑边。
     fun pass(src: IntArray, dst: IntArray, width: Int, height: Int) {
@@ -66,12 +69,14 @@ internal fun blurWallpaper(source: Bitmap): Bitmap {
 }
 
 @Composable
-internal fun rememberBlurredWallpaper(image: ImageBitmap?): ImageBitmap? {
-    if (image == null) return null
+internal fun rememberBlurredWallpaper(image: ImageBitmap?, strength: Float): ImageBitmap? {
+    if (image == null || strength <= 0f) return null
     // 换图时立即丢弃上一张预览。滚动、切换分栏和改变透明度只会重新取样。
     var blurred by remember(image) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(image) {
-        blurred = withContext(Dispatchers.Default) { blurWallpaper(image.asAndroidBitmap()).asImageBitmap() }
+    LaunchedEffect(image, strength) {
+        // 快速拖动时合并中间档位，计算期间保留上一档，避免闪回原图。
+        delay(45)
+        blurred = withContext(Dispatchers.Default) { blurWallpaper(image.asAndroidBitmap(), strength).asImageBitmap() }
     }
     return blurred
 }

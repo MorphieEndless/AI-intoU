@@ -5,6 +5,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
@@ -33,7 +36,14 @@ class FrostedNavigationTest {
         val input = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
         input.eraseColor(Color.BLACK)
         android.graphics.Canvas(input).drawRect(256f, 0f, 512f, 256f, android.graphics.Paint().apply { color = Color.WHITE })
-        val result = blurWallpaper(input)
+        assertSame(input, blurWallpaper(input, 0f))
+        // 坡面越宽，黑色一侧被相邻白色提亮的像素越多。
+        val widths = (1..10).map { step ->
+            val blurred = blurWallpaper(input, step / 10f)
+            (0 until 128).sumOf { x -> Color.red(blurred.getPixel(x, 50)) }
+        }
+        assertTrue(widths.toString(), widths.zipWithNext().all { (a, b) -> a < b })
+        val result = blurWallpaper(input, 1f)
         assertEquals(256, result.width)
         assertEquals(128, result.height)
         assertEquals(Color.BLACK, input.getPixel(255, 100))
@@ -43,21 +53,32 @@ class FrostedNavigationTest {
         assertEquals(Color.WHITE, result.getPixel(255, 50))
     }
 
-    @Test fun glassIsOptInAndPersistsWithoutChangingTransparency() {
+    @Test fun strengthStartsAtZeroAndPersistsIndependentlyOfBothTransparencySliders() {
         val prefs = RuntimeEnvironment.getApplication().getSharedPreferences("glass-test", Context.MODE_PRIVATE)
-        prefs.edit().clear().putFloat("bubbleTransparency", .4f).apply()
+        prefs.edit().clear().putBoolean("frostedGlass", true)
+            .putFloat("bubbleTransparency", .4f).putFloat("wallpaperTransparency", .2f).apply()
         val background = PageBackground(prefs)
-        compose.setContent { FrostedGlassSwitch(background) }
-        compose.onNodeWithText("毛玻璃").assertIsOff().performClick().assertIsOn()
-        assertTrue(PageBackground(prefs).frosted)
+        compose.setContent { Column { GlassStrengthSlider(background) } }
+        compose.onNodeWithText("毛玻璃").assertDoesNotExist()
+        compose.onNodeWithText("0%").assertExists()
+        val slider = compose.onNodeWithContentDescription("毛玻璃强度")
+        slider.assertRangeInfoEquals(ProgressBarRangeInfo(0f, 0f..1f, 9))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(.58f) }
+        compose.onNodeWithText("60%").assertExists()
+        assertEquals(.6f, PageBackground(prefs).glassStrength, .001f)
         assertEquals(.4f, background.bubbleTransparency, .001f)
+        assertEquals(.2f, background.transparency, .001f)
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        compose.onNodeWithText("100%").assertExists()
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(0f) }
+        assertEquals(0f, PageBackground(prefs).glassStrength, .001f)
     }
 
     @Test fun floatingBarKeepsContentClearAndSelectsParentOfSubpages() {
         val screen = mutableStateOf(AppScreen.AI_ACCESS)
         val wallpaper = Bitmap.createBitmap(64, 96, Bitmap.Config.ARGB_8888).asImageBitmap()
         compose.setContent {
-            YingtiTheme(wallpaper = wallpaper, frosted = true, bubbleOpacity = .5f) {
+            YingtiTheme(wallpaper = wallpaper, glassStrength = .5f, bubbleOpacity = .5f) {
                 AppNavigation(screen.value, { screen.value = it }) {
                     Box(Modifier.fillMaxSize().testTag("page").frostedBackground())
                 }

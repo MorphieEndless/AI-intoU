@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
             YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey, wallpaper = background.image,
                 wallpaperOpacity = 1f - background.transparency,
                 bubbleOpacity = 1f - background.bubbleTransparency,
-                frosted = background.frosted,
+                glassStrength = background.glassStrength,
             ) {
                 val scope = rememberCoroutineScope()
                 val bridge by AppState.state.collectAsStateWithLifecycle()
