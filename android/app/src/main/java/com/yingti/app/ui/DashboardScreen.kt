@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
 import com.yingti.app.R
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -362,7 +363,9 @@ private fun SuctionCard(
             }
 
             if (panel == SuctionPanel.TOY) {
-                // Restore v0.11.1's three-column, two-row preset grid.
+                val colors = MaterialTheme.colorScheme
+                val lightWallpaper = LocalLightWallpaper.current
+                val presetFill = lerp(colors.surfaceVariant, colors.primaryContainer, .28f)
                 toyPresets.chunked(3).forEachIndexed { rowIndex, row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEachIndexed { columnIndex, preset ->
@@ -371,10 +374,19 @@ private fun SuctionCard(
                                 onClick = { onToyPreset(preset) },
                                 modifier = Modifier.weight(1f).heightIn(min = 72.dp),
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                                colors = if (selectedToy == index) ButtonDefaults.elevatedButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ) else ButtonDefaults.elevatedButtonColors(),
+                                elevation = if (lightWallpaper) null else ButtonDefaults.elevatedButtonElevation(),
+                                colors = when {
+                                    lightWallpaper && selectedToy == index -> ButtonDefaults.elevatedButtonColors(
+                                        containerColor = colors.primary, contentColor = colors.onPrimary,
+                                    )
+                                    lightWallpaper -> ButtonDefaults.elevatedButtonColors(
+                                        containerColor = presetFill.copy(alpha = .72f), contentColor = colors.primary,
+                                    )
+                                    selectedToy == index -> ButtonDefaults.elevatedButtonColors(
+                                        containerColor = colors.primaryContainer, contentColor = colors.onPrimaryContainer,
+                                    )
+                                    else -> ButtonDefaults.elevatedButtonColors()
+                                },
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
