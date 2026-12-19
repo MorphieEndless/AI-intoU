@@ -304,3 +304,12 @@ This tranche precedes M2b and does not claim to complete M2b–M7.
   switched off in settings, and every WindowManager failure is non-fatal.
 - Host tests cover the job timeline and cache semantics; they cannot prove
   physical device behaviour, which still needs on-device verification.
+
+### ADR v0.21–v0.23 — 便携数据、本地设备与账号恢复
+
+- 迁移包由手机加密，仅按当前授权主体读写波形库。目标实例独立登录。
+  本地统计与偏好按设备保存，导入前确认覆盖。排除账号、主机、令牌、安全配置、原始日志和私人图片。
+- D3 仍限制每个账号只有一台在线中继手机。自定义 BLE 设备由用户在本机选择，
+  仅在前台手动发送，不能成为 AI 的原始帧出口。
+- 按新需求扩展原 §7 的范围。管理员可显式配置验证器用于恢复。
+  临时密码和动态口令只可用于设置新密码，不可直接换取会话或控制设备。

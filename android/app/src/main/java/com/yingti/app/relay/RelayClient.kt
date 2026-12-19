@@ -97,7 +97,10 @@ class RelayClient(
         override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
             webSocket.close(code, reason)
         }
-        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = disconnected(this, "已断开 ($code)")
+        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            val replaced = code == 1000 && reason == "Replaced by new connection"
+            disconnected(this, "已断开 ($code)", retry = !replaced && code != 4001)
+        }
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = disconnected(this, t.message ?: "连接失败")
 
         fun cancel() {
@@ -111,7 +114,7 @@ class RelayClient(
     private fun isCurrent(candidate: Connection) = running && connection === candidate
 
     @Synchronized
-    private fun disconnected(owner: Connection, reason: String) {
+    private fun disconnected(owner: Connection, reason: String, retry: Boolean = true) {
         if (!isCurrent(owner)) return
         connection = null
         owner.cancel()
@@ -121,6 +124,8 @@ class RelayClient(
             // Old commands and failsafe complete before a replacement accepts work.
             owner.worker.join()
             onDisconnected()
+            // A successor owns this user's relay. Retrying here steals it back.
+            if (!retry) return@launch
             attempts++
             delay(min(30_000L, 2_000L * attempts))
             connect()

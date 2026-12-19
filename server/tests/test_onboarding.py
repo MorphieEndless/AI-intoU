@@ -446,3 +446,73 @@ def test_demoted_owner_loses_admin_immediately(client, owner):
         s.get(User, owner["user_id"]).is_admin = 0
     r = client.get("/api/admin/users", headers=bearer(owner["session"]))
     assert r.status_code == 403
+
+
+def test_temporary_password_is_scoped_single_use_and_revokes_old_credentials(client, owner, member, monkeypatch):
+    monkeypatch.setattr(settings, "RATE_LIMIT_AUTH", "15/minute")
+    headers = bearer(owner["session"])
+    path = f"/api/admin/users/{member['user_id']}/temporary-password"
+    assert client.post(path, headers=bearer(member["session"])).status_code == 403
+    assert client.post(f"/api/admin/users/{owner['user_id']}/temporary-password", headers=headers).status_code == 400
+    phone = new_token(client, member["session"], "phone")
+    first = client.post(path, headers=headers).json()["temporary_password"]
+    code = client.post(path, headers=headers).json()["temporary_password"]
+    body = {"username": member["username"], "code": code, "new_password": "changed-password"}
+    assert client.post("/auth/login", json={"username": member["username"], "password": code}).status_code == 401
+    assert client.post("/auth/recover", json=dict(body, code=first)).status_code == 401
+    assert client.post("/auth/recover", json=body).status_code == 200
+    assert client.post("/auth/recover", json=body).status_code == 401
+    assert client.get("/api/me", headers=bearer(member["session"])).status_code == 401
+    assert client.get("/patterns", headers=bearer(phone["token"])).status_code == 401
+    login(client, member["username"], body["new_password"])
+
+
+def test_authenticator_requires_password_confirmation_and_fresh_code(client, owner, member, monkeypatch):
+    monkeypatch.setattr(settings, "RATE_LIMIT_AUTH", "15/minute")
+    import pyotp
+    from app.domain import recovery
+    now = 1800000000
+    monkeypatch.setattr(recovery, "now", lambda: now)
+    path = "/api/admin/authenticator"
+    headers = bearer(owner["session"])
+    assert client.post(path, headers=bearer(member["session"]), json={"password": PASSWORD}).status_code == 403
+    assert client.post(path, headers=headers, json={"password": "incorrect"}).status_code == 403
+    seed = client.post(path, headers=headers, json={"password": PASSWORD}).json()["secret"]
+    totp = pyotp.TOTP(seed)
+    body = {"username": owner["username"], "code": totp.at(now), "new_password": "changed-password"}
+    assert client.post("/auth/recover", json=body).status_code == 401
+    assert client.post(path + "/confirm", headers=headers, json={"code": body["code"]}).status_code == 200
+    assert client.post("/auth/recover", json=body).status_code == 401
+    now += 30
+    body["code"] = totp.at(now)
+    assert client.post("/auth/recover", json=body).status_code == 200
+    assert client.post("/auth/recover", json=body).status_code == 401
+    login(client, owner["username"], body["new_password"])
+
+
+def test_replacement_stops_the_active_phone(client, member):
+    assert client.get("/health").json()["version"] == "0.23.0"
+    token = new_token(client, member["session"], "phone", "same-install")["token"]
+    ctx, ws, reply = ws_auth(client, token)
+    try:
+        assert reply["type"] == "auth_ok"
+        assert ws.receive_json()["type"] == "scan"
+        new_token(client, member["session"], "phone", "same-install", replace_existing=True)
+        seen, code = drain_until_closed(ws)
+        assert code == 4001 and any(m.get("type") == "stop" for m in seen)
+    finally:
+        ctx.__exit__(None, None, None)
+
+
+def test_recovery_expiration_and_admin_protection(client, owner, member, monkeypatch):
+    from app.domain import recovery
+    now = 1800000000
+    monkeypatch.setattr(recovery, "now", lambda: now)
+    headers = bearer(owner["session"])
+    path = f"/api/admin/users/{member['user_id']}/temporary-password"
+    code = client.post(path, headers=headers).json()["temporary_password"]
+    now += 900
+    body = {"username": member["username"], "code": code, "new_password": "changed-password"}
+    assert client.post("/auth/recover", json=body).status_code == 401
+    assert client.post(f"/api/admin/users/{owner['user_id']}/password", headers=headers,
+                       json={"password": body["new_password"]}).status_code == 400

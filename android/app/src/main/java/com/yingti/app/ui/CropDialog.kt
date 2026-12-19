@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -22,10 +24,11 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun BackgroundActions(background: PageBackground) {
+    val strings = LocalContext.current
     val actions = if (background.image == null) {
-        listOf("选择图片" to background.choose)
+        listOf(strings.getString(R.string.ui_pick) to background.choose)
     } else {
-        listOf("更换图片" to background.choose, "恢复默认" to background.reset)
+        listOf(strings.getString(R.string.ui_replace) to background.choose, strings.getString(R.string.ui_reset_default) to background.reset)
     }
     @Composable
     fun Action(label: String, action: () -> Unit, modifier: Modifier) {
@@ -85,12 +88,13 @@ internal fun CropDialog(
     source: Bitmap, aspect: Float, initial: CropSettings,
     cancel: () -> Unit, confirm: (CropSettings) -> Unit,
 ) {
+    val strings = LocalContext.current
     var crop by remember(source) { mutableStateOf(initial) }
     val image = remember(source) { source.asImageBitmap() }
     Dialog(onDismissRequest = cancel, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.safeDrawingPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("裁切背景图片", style = MaterialTheme.typography.titleMedium)
+                Text(strings.getString(R.string.ui_crop), style = MaterialTheme.typography.titleMedium)
                 Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.aspectRatio(aspect).pointerInput(image, aspect) {
                         detectTransformGestures { _, pan, scale, _ ->
@@ -110,12 +114,12 @@ internal fun CropDialog(
                             srcSize = area, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
                     }
                 }
-                Text("拖动取景，双指缩放", style = MaterialTheme.typography.bodySmall)
+                Text(strings.getString(R.string.ui_crop_hint), style = MaterialTheme.typography.bodySmall)
                 Slider(crop.zoom, onValueChange = { crop = crop.copy(zoom = it) }, valueRange = 1f..5f)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = cancel) { Text("取消") }
-                    TextButton(onClick = { crop = CropSettings() }) { Text("重置") }
-                    Button(onClick = { confirm(crop) }) { Text("应用") }
+                    TextButton(onClick = cancel) { Text(strings.getString(R.string.ui_cancel)) }
+                    TextButton(onClick = { crop = CropSettings() }) { Text(strings.getString(R.string.ui_reset)) }
+                    Button(onClick = { confirm(crop) }) { Text(strings.getString(R.string.ui_apply)) }
                 }
             }
         }

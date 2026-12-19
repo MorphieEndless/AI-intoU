@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from app.schemas.patterns import (
-    BUILTIN_ID, MetadataPatch, PatternPage, PatternSummary, StoredPattern, DeleteResult,
+    BUILTIN_ID, MetadataPatch, PatternPage, PatternSummary, StoredPattern, DeleteResult, LibraryArchive, ImportResult,
 )
 from app.api.deps import require
 from .auth import rate_limiter
@@ -118,3 +118,30 @@ async def restore_pattern(request: Request, pattern_id: str):
     if p is None:
         raise HTTPException(404, "Pattern not found")
     return response(p)
+
+
+@router.get("/transfer/archive", response_model=LibraryArchive)
+async def export_archive(request: Request):
+    patterns = pattern_store.library(await user_id(request))
+    try:
+        return response(LibraryArchive(version=1, patterns=[p.model_dump() for p in patterns]))
+    except ValueError:
+        raise HTTPException(422, "Library outside archive limits") from None
+
+
+@router.post("/transfer/archive", response_model=ImportResult)
+async def import_archive(request: Request):
+    uid = await user_id(request)
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 8_000_000:
+            raise HTTPException(413, "Archive too large")
+        body.extend(chunk)
+    try:
+        archive = LibraryArchive.model_validate_json(body)
+    except ValueError:
+        raise HTTPException(422, "Invalid library archive") from None
+    try:
+        return response(ImportResult(added=pattern_store.merge_archive(uid, archive)))
+    except ValueError:
+        raise HTTPException(409, "Waveform conflict") from None

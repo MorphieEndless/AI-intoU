@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,7 @@ fun AiAccessScreen(
     onCopy: (String, String) -> Unit,
     onHasAiAccess: () -> Unit,
 ) {
+    val strings = LocalContext.current
     val actions = rememberAccountActions()
     var tokens by remember { mutableStateOf<List<TokenInfo>?>(null) }
     var created by remember { mutableStateOf<Pair<AiPlatform, CreatedToken>?>(null) }
@@ -75,40 +78,40 @@ fun AiAccessScreen(
     }
     revoking?.let { token ->
         ConfirmDialog(
-            title = "撤销「${token.name.ifBlank { token.prefix }}」？",
-            message = if (token.kind == "agent") "使用这个 token 的 AI 客户端会立刻失去连接，之后需要重新生成。"
-            else "使用这个 token 的手机会立刻断开连接，需要重新登录。",
-            confirmLabel = "撤销",
+            title = strings.getString(R.string.ui_revoke_label, token.name.ifBlank { token.prefix }),
+            message = if (token.kind == "agent") strings.getString(R.string.ui_revoke_ai)
+            else strings.getString(R.string.ui_revoke_phone),
+            confirmLabel = strings.getString(R.string.ui_revoke),
             onConfirm = { actions.run { api?.revokeToken(token.id); tokens = api?.tokens() } },
             onDismiss = { revoking = null },
         )
     }
 
     SubPage(
-        title = "AI 接入",
+        title = strings.getString(R.string.ui_ai),
         onBack = onBack,
         onRefresh = if (api != null) ::reload else null,
         busy = actions.busy,
     ) {
         if (welcome) {
-            NoticeBanner("注册完成，手机已连上服务器！最后一步：为你的 AI 客户端生成一个 token，把配置复制过去。")
+            NoticeBanner(strings.getString(R.string.ui_welcome))
         }
         ErrorBanner(actions.error)
 
         if (api == null) {
-            NoticeBanner("当前用的是手机 token 登录，无法在 App 里管理 AI 接入。请在连接设置里改用账号登录，或让服务器管理员用命令行为你签发 AI token。")
+            NoticeBanner(strings.getString(R.string.ui_account_required))
             mcpUrl?.let { url ->
-                SettingsSection("MCP 地址") {
+                SettingsSection(strings.getString(R.string.ui_mcp)) {
                     McpCopyFieldRow(label = "MCP URL", value = url, onCopy = { onCopy("MCP URL", url) })
                 }
             }
             return@SubPage
         }
 
-        SettingsSection("怎么用") {
+        SettingsSection(strings.getString(R.string.ui_how)) {
             Text(
-                "每个 AI 客户端（RikkaHub、Cherry Studio、Claude Desktop…）各生成一个 token。" +
-                    "token 只在创建时显示一次；丢了就撤销，再生成一个新的。",
+                strings.getString(R.string.ui_one_each) +
+                    strings.getString(R.string.ui_revoke_lost),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -116,7 +119,7 @@ fun AiAccessScreen(
                 onClick = { showCreate = true },
                 modifier = Modifier.fillMaxWidth().testTag("ai-access-new"),
                 enabled = !actions.busy,
-            ) { Text("新建 AI 接入") }
+            ) { Text(strings.getString(R.string.ui_create_ai)) }
             mcpUrl?.let { url ->
                 McpCopyFieldRow(label = "MCP URL", value = url, onCopy = { onCopy("MCP URL", url) })
             }
@@ -126,12 +129,12 @@ fun AiAccessScreen(
         val agents = list.orEmpty().filter { it.kind == "agent" && it.isActive }
         val phones = list.orEmpty().filter { it.kind == "phone" && it.isActive }
 
-        SettingsSection("AI 客户端") {
+        SettingsSection(strings.getString(R.string.ui_clients)) {
             when {
-                list == null && actions.busy -> Text("加载中…", style = MaterialTheme.typography.bodySmall)
-                list == null -> Text("还没加载，点右上角的「刷新」。", style = MaterialTheme.typography.bodySmall)
+                list == null && actions.busy -> Text(strings.getString(R.string.ui_loading), style = MaterialTheme.typography.bodySmall)
+                list == null -> Text(strings.getString(R.string.ui_refresh_hint), style = MaterialTheme.typography.bodySmall)
                 agents.isEmpty() -> Text(
-                    "还没有 AI 接入。点上面的「新建 AI 接入」，选你用的 AI 客户端，把生成的配置复制进去即可。",
+                    strings.getString(R.string.ui_no_ai),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -140,7 +143,7 @@ fun AiAccessScreen(
         }
 
         if (phones.isNotEmpty()) {
-            SettingsSection("手机") {
+            SettingsSection(strings.getString(R.string.ui_phone)) {
                 // This phone's own token is not revocable here: 退出连接 does that cleanly.
                 phones.forEach { token ->
                     val local = token.id == phoneTokenId
@@ -153,6 +156,7 @@ fun AiAccessScreen(
 
 @Composable
 private fun TokenRow(token: TokenInfo, local: Boolean, onRevoke: (() -> Unit)?) {
+    val strings = LocalContext.current
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
@@ -161,13 +165,13 @@ private fun TokenRow(token: TokenInfo, local: Boolean, onRevoke: (() -> Unit)?) 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        token.name.ifBlank { "未命名" },
+                        token.name.ifBlank { strings.getString(R.string.ui_unnamed) },
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (local) StatusPill("本机", emphasized = true)
+                    if (local) StatusPill(strings.getString(R.string.ui_local), emphasized = true)
                 }
                 Text(
                     "${token.prefix}…",
@@ -177,15 +181,15 @@ private fun TokenRow(token: TokenInfo, local: Boolean, onRevoke: (() -> Unit)?) 
                 )
                 Text(
                     buildString {
-                        append("创建 ").append(shortDate(token.createdAt))
+                        append(strings.getString(R.string.ui_created, shortDate(token.createdAt)))
                         append(" · ")
-                        append(token.lastUsedAt?.let { "最近使用 ${shortDate(it)}" } ?: "尚未使用")
+                        append(token.lastUsedAt?.let { strings.getString(R.string.ui_last_used, shortDate(it)) } ?: strings.getString(R.string.ui_unused))
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (onRevoke != null) TextButton(onClick = onRevoke) { Text("撤销", color = MaterialTheme.colorScheme.error) }
+            if (onRevoke != null) TextButton(onClick = onRevoke) { Text(strings.getString(R.string.ui_revoke), color = MaterialTheme.colorScheme.error) }
         }
     }
 }
@@ -196,14 +200,15 @@ private fun NewAiAccessDialog(
     onDismiss: () -> Unit,
     onCreate: (AiPlatform, String) -> Unit,
 ) {
+    val strings = LocalContext.current
     var platform by remember { mutableStateOf(AiPlatform.RIKKAHUB) }
     var name by remember { mutableStateOf(AiPlatform.RIKKAHUB.defaultName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("新建 AI 接入") },
+        title = { Text(strings.getString(R.string.ui_create_ai)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("用在哪个 AI 客户端？", style = MaterialTheme.typography.labelLarge)
+                Text(strings.getString(R.string.ui_which_client), style = MaterialTheme.typography.labelLarge)
                 // Two rows of two: chips stay readable on narrow phones.
                 AiPlatform.entries.chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -224,10 +229,10 @@ private fun NewAiAccessDialog(
                     value = name,
                     onValueChange = { name = it.take(64) },
                     modifier = Modifier.fillMaxWidth().testTag("ai-access-name"),
-                    label = { Text("名字") },
-                    placeholder = { Text("例如：我的平板 RikkaHub") },
+                    label = { Text(strings.getString(R.string.ui_name)) },
+                    placeholder = { Text(strings.getString(R.string.ui_example_client)) },
                     singleLine = true,
-                    supportingText = { Text("只用来区分，撤销时认得出就行") },
+                    supportingText = { Text(strings.getString(R.string.ui_identify)) },
                 )
             }
         },
@@ -236,9 +241,9 @@ private fun NewAiAccessDialog(
                 onClick = { onCreate(platform, name.trim()) },
                 enabled = !busy && name.isNotBlank(),
                 modifier = Modifier.testTag("ai-access-create"),
-            ) { Text("生成") }
+            ) { Text(strings.getString(R.string.ui_generate)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.getString(R.string.ui_cancel)) } },
     )
 }
 
@@ -250,13 +255,14 @@ private fun CreatedTokenDialog(
     onCopy: (String, String) -> Unit,
     onDone: () -> Unit,
 ) {
+    val strings = LocalContext.current
     val json = remember(created.token) { runCatching { platform.configJson(config, created.token) }.getOrNull() }
     val url = remember(config) { runCatching { config.mcpUrl }.getOrNull() }
     val header = "Bearer ${created.token}"
     AlertDialog(
         // Only the explicit button closes it: the token can't be shown again.
         onDismissRequest = {},
-        title = { Text("「${created.info.name}」已生成") },
+        title = { Text(strings.getString(R.string.ui_new_token, created.info.name)) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -264,7 +270,7 @@ private fun CreatedTokenDialog(
             ) {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
                     Text(
-                        "token 只显示这一次，关闭后无法再查看。现在就复制到 AI 客户端里。",
+                        strings.getString(R.string.ui_token_once),
                         Modifier.fillMaxWidth().padding(12.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
@@ -273,9 +279,9 @@ private fun CreatedTokenDialog(
                 Text(platform.hint, style = MaterialTheme.typography.bodySmall)
                 if (json != null) {
                     YingtiPrimaryButton(
-                        onClick = { onCopy("${platform.label} 配置", json) },
+                        onClick = { onCopy(platform.label, json) },
                         modifier = Modifier.fillMaxWidth().testTag("ai-access-copy-json"),
-                    ) { Text("复制完整 JSON") }
+                    ) { Text(strings.getString(R.string.ui_copy_json)) }
                 }
                 url?.let { McpCopyFieldRow(label = "MCP URL", value = it, onCopy = { onCopy("MCP URL", it) }) }
                 McpCopyFieldRow(label = "Authorization", value = header, onCopy = { onCopy("Authorization", header) })
@@ -293,7 +299,7 @@ private fun CreatedTokenDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDone, modifier = Modifier.testTag("ai-access-done")) { Text("我已复制，完成") }
+            TextButton(onClick = onDone, modifier = Modifier.testTag("ai-access-done")) { Text(strings.getString(R.string.ui_copied)) }
         },
     )
 }

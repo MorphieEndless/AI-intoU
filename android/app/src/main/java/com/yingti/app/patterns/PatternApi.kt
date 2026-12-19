@@ -60,6 +60,10 @@ class PatternApi(private val config: ConnectionConfig, base: OkHttpClient = ApiC
         validateId(id)
         request("DELETE", "/$id")
     }
+    suspend fun exportLibrary() = JSONObject(request("GET", "/transfer/archive").body)
+    suspend fun importLibrary(archive: JSONObject) {
+        request("POST", "/transfer/archive", archive)
+    }
     private class Reply(val code: Int, val body: String, val etag: String?)
     private suspend fun request(method: String, suffix: String, body: JSONObject? = null, ifNoneMatch: String? = null): Reply = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder().url(ConnectionConfig.resolveHttpPath(config.normalizedBaseUrl, "/patterns") + suffix)
@@ -87,8 +91,9 @@ class PatternApi(private val config: ConnectionConfig, base: OkHttpClient = ApiC
                             }
                         }
                         val source = it.body?.source() ?: error("波形库响应为空")
-                        source.request(2_000_001)
-                        check(source.buffer.size <= 2_000_000) { "波形库响应过大" }
+                        val limit = if (suffix == "/transfer/archive") 8_000_000L else 2_000_000L
+                        source.request(limit + 1)
+                        check(source.buffer.size <= limit) { "波形库响应过大" }
                         Reply(it.code, source.readUtf8(), it.header("ETag"))
                     }
                 }

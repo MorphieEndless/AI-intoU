@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -25,19 +27,22 @@ import java.time.temporal.TemporalAdjusters
 fun ActivityScreen(
     history: ActivityHistory,
     onClearEvents: () -> Unit = {},
+    stats: com.yingti.app.patterns.PatternStats = com.yingti.app.patterns.PatternStats(),
 ) {
+    val strings = LocalContext.current
     var source by remember { mutableStateOf<OperationSource?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     // 页头（标题、热力图、筛选）固定，只有下方日志列表滚动。
-    TabPage("日志", actions = {
-        HeaderAction("清空", Modifier.testTag("log-clear"), enabled = history.events.isNotEmpty()) {
+    TabPage(strings.getString(R.string.ui_logs), actions = {
+        ShareRecap(history.days, stats.top())
+        HeaderAction(strings.getString(R.string.ui_clear), Modifier.testTag("log-clear"), enabled = history.events.isNotEmpty()) {
             confirmClear = true
         }
     }) {
         UsageHeatmap(history.days)
         if (!history.recording) {
             Text(
-                "已暂停记录日志，使用频率仍会统计。可在「设置 → 数据管理」中重新开启。",
+                strings.getString(R.string.ui_record_off),
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary,
@@ -45,7 +50,7 @@ fun ActivityScreen(
         }
         if (history.storageError) {
             Text(
-                "本地记录写入异常，当前显示可能尚未保存。",
+                strings.getString(R.string.ui_write_error),
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
@@ -55,9 +60,9 @@ fun ActivityScreen(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FilterChip(selected = source == null, onClick = { source = null }, label = { Text("全部") })
+            FilterChip(selected = source == null, onClick = { source = null }, label = { Text(strings.getString(R.string.ui_all)) })
             OperationSource.entries.forEach { s ->
-                FilterChip(selected = source == s, onClick = { source = s }, label = { Text(s.label) })
+                FilterChip(selected = source == s, onClick = { source = s }, label = { Text(strings.statusText(s.label)) })
             }
         }
         val visible = remember(history.events, source) { history.events.filter { source == null || it.source == source } }
@@ -66,15 +71,15 @@ fun ActivityScreen(
             verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
-            if (visible.isEmpty()) item { Text("暂无操作记录。连接设备后的新操作会显示在这里。") }
+            if (visible.isEmpty()) item { Text(strings.getString(R.string.ui_no_logs)) }
             items(visible, key = { it.id }) { event -> LogEntry(event) }
         }
     }
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("清空日志？") },
-            text = { Text("将删除当前全部日志条目，不可恢复。上方「使用频率」统计不受影响。") },
+            title = { Text(strings.getString(R.string.ui_clear_log)) },
+            text = { Text(strings.getString(R.string.ui_clear_log_info)) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -83,10 +88,10 @@ fun ActivityScreen(
                     },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.testTag("log-clear-confirm"),
-                ) { Text("清空") }
+                ) { Text(strings.getString(R.string.ui_clear)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("取消") }
+                TextButton(onClick = { confirmClear = false }) { Text(strings.getString(R.string.ui_cancel)) }
             },
         )
     }
@@ -94,6 +99,7 @@ fun ActivityScreen(
 
 @Composable
 private fun LogEntry(event: OperationEvent) {
+    val strings = LocalContext.current
     val timestamp = remember(event.time) {
         Instant.ofEpochMilli(event.time).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"))
@@ -102,7 +108,7 @@ private fun LogEntry(event: OperationEvent) {
         Column(Modifier.fillMaxWidth().padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(event.action, style = MaterialTheme.typography.titleMedium)
             Text(
-                "${event.source.label} · ${event.status.label}",
+                "${strings.statusText(event.source.label)} · ${strings.statusText(event.status.label)}",
                 color = if (event.status == OperationStatus.FAILED) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -116,6 +122,7 @@ private fun LogEntry(event: OperationEvent) {
 
 @Composable
 private fun UsageHeatmap(days: Map<String, Int>) {
+    val strings = LocalContext.current
     val today = LocalDate.now()
     val first = today.minusDays(181).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weeks = ((java.time.temporal.ChronoUnit.DAYS.between(first, today) / 7) + 1).toInt()
@@ -127,8 +134,8 @@ private fun UsageHeatmap(days: Map<String, Int>) {
     LaunchedEffect(weeks, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
     Surface(modifier = Modifier.testTag("usage-heatmap").frostedBackground(), shape = PageStyle.cardShape, color = scheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
         Column(Modifier.fillMaxWidth().padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("使用频率", style = MaterialTheme.typography.titleLarge)
-            Text("今日 ${days[today.toString()] ?: 0} 次 · 近 7 天 ${(0L..6L).sumOf { days[today.minusDays(it).toString()] ?: 0 }} 次",
+            Text(strings.getString(R.string.ui_usage), style = MaterialTheme.typography.titleLarge)
+            Text(strings.getString(R.string.ui_today, days[today.toString()] ?: 0, (0L..6L).sumOf { days[today.minusDays(it).toString()] ?: 0 }),
                 color = scheme.primary)
             Row(Modifier.horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 repeat(weeks) { week ->
@@ -139,16 +146,16 @@ private fun UsageHeatmap(days: Map<String, Int>) {
                             val level = when { count == 0 -> 0; count == 1 -> 1; count < 5 -> 2; count < 10 -> 3; else -> 4 }
                             Box(Modifier.size(12.dp)
                                 .background(if (date > today) scheme.surface else colors[level], RoundedCornerShape(3.dp))
-                                .semantics { contentDescription = if (date > today) "$date 尚未到来" else "$date 使用 $count 次" }
+                                .semantics { contentDescription = if (date > today) strings.getString(R.string.ui_future, date) else strings.getString(R.string.ui_date_count, date, count) }
                                 .clickable(enabled = date <= today) { selected = date })
                         }
                     }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("少", style = MaterialTheme.typography.labelSmall)
+                Text(strings.getString(R.string.ui_less), style = MaterialTheme.typography.labelSmall)
                 colors.forEach { color -> Box(Modifier.size(12.dp).background(color, RoundedCornerShape(3.dp))) }
-                Text("多 · $selected · ${days[selected.toString()] ?: 0} 次", style = MaterialTheme.typography.labelSmall)
+                Text(strings.getString(R.string.ui_high_usage, selected, days[selected.toString()] ?: 0), style = MaterialTheme.typography.labelSmall)
             }
         }
     }

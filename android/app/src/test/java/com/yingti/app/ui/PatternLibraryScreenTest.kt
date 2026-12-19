@@ -32,7 +32,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = Application::class, qualifiers = "w390dp-h844dp")
+@Config(sdk = [28], application = Application::class, qualifiers = "zh-rCN-w390dp-h844dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PatternLibraryScreenTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -80,7 +80,7 @@ class PatternLibraryScreenTest {
         compose.waitForIdle()
         screenshot("library-gemini")
     }
-    @Test @Config(qualifiers = "w320dp-h720dp") fun narrowCardKeepsActionsVisible() {
+    @Test @Config(qualifiers = "zh-rCN-w320dp-h720dp") fun narrowCardKeepsActionsVisible() {
         show()
         compose.onNodeWithTag("play-builtin-wave").assertIsDisplayed()
         compose.onNodeWithTag("detail-builtin-wave").assertIsDisplayed()

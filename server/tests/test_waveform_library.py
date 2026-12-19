@@ -207,3 +207,27 @@ def test_same_legacy_id_for_different_users_is_safe(tmp_path):
     store.update_metadata("alice", "abc123456789", {"is_liked": True})
     assert store.get("alice", "abc123456789").is_liked
     assert not store.get("bob", "abc123456789").is_liked
+
+
+def test_transfer_is_personal_validated_and_atomic(library):
+    store, client, headers = library
+    route = "/patterns/transfer/archive"
+    bob = {"Authorization": "Bearer " + phone_token_for("bob")}
+    p = store.create("alice", "A", [{"duration_ms": 500, "vibrate": .1}])
+    store.update_metadata("alice", p.id, {"is_liked": True})
+    store.update_metadata("alice", "builtin-wave", {"is_favorite": True})
+    assert client.get(route).status_code == 401
+    backup = client.get(route, headers=headers).json()
+    assert len(backup["patterns"]) == 2
+    assert client.post(route, headers=bob, json=dict(backup, user_id="alice")).status_code == 422
+    malformed = json.loads(json.dumps(backup))
+    malformed["patterns"][1]["steps"][0]["duration_ms"] = 1
+    assert client.post(route, headers=bob, json=malformed).status_code == 422
+    assert not store.get("bob", "builtin-wave").is_favorite
+    for _ in range(2):
+        assert client.post(route, headers=bob, json=backup).status_code == 200
+    assert store.get("bob", p.id).is_liked and store.get("bob", "builtin-wave").is_favorite
+    assert len(store.library("bob")) == 2
+    backup["patterns"][1]["steps"][0]["vibrate"] = .9
+    assert client.post(route, headers=bob, json=backup).status_code == 409
+    assert store.get("bob", p.id).steps == p.steps

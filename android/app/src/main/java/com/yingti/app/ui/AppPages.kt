@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -40,14 +42,15 @@ fun AppNavigation(screen: AppScreen, onScreen: (AppScreen) -> Unit, content: @Co
 }
 
 private val mainTabs = listOf(
-    Triple(AppScreen.DASHBOARD, "玩具", Icons.Outlined.Bluetooth),
-    Triple(AppScreen.PATTERNS, "波形库", Icons.Outlined.Waves),
-    Triple(AppScreen.LOGS, "日志", Icons.Outlined.History),
-    Triple(AppScreen.SETTINGS, "设置", Icons.Outlined.Settings),
+    Triple(AppScreen.DASHBOARD, R.string.ui_toys, Icons.Outlined.Bluetooth),
+    Triple(AppScreen.PATTERNS, R.string.ui_waves, Icons.Outlined.Waves),
+    Triple(AppScreen.LOGS, R.string.ui_logs, Icons.Outlined.History),
+    Triple(AppScreen.SETTINGS, R.string.ui_settings, Icons.Outlined.Settings),
 )
 
 @Composable
 private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit) {
+    val strings = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
     // Scaffold 为整个底栏（含留白和系统手势区）预留高度，列表末项仍然可以完整显示。
@@ -87,7 +90,7 @@ private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit
                 ) {
                     Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
                     Text(
-                        label, color = ink, style = MaterialTheme.typography.labelMedium,
+                        strings.getString(label), color = ink, style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
                     )
@@ -99,20 +102,21 @@ private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit
 
 @Composable
 fun PatternLibraryPlaceholder(onSettings: () -> Unit) {
-    TabPage("波形库") {
+    val strings = LocalContext.current
+    TabPage(strings.getString(R.string.ui_waves)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("先连接你的服务器", style = MaterialTheme.typography.titleLarge)
+            Text(strings.getString(R.string.ui_first), style = MaterialTheme.typography.titleLarge)
             Text(
-                "波形库需要与你的云端服务器同步。请先到设置填写服务器地址与凭证，保存后即可查看云端波形库并重放。",
+                strings.getString(R.string.ui_library_info),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.secondary,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = onSettings) { Text("打开设置") }
+            Button(onClick = onSettings) { Text(strings.getString(R.string.ui_open_settings)) }
         }
     }
 }
@@ -126,32 +130,34 @@ fun SettingsPages(
     onLogout: () -> Unit,
     showAdmin: Boolean = false,
     onAdmin: () -> Unit = {},
+    onLab: (() -> Unit)? = null,
     settings: @Composable () -> Unit,
 ) {
+    val strings = LocalContext.current
     var debug by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(devMode) { if (!devMode) debug = false }
     var expanded by remember { mutableStateOf(false) }
     BackHandler(debug && devMode) { debug = false }
     if (debug && devMode) {
-        TabPage("协议调试", actions = { HeaderAction("返回设置") { debug = false } }) {
+        TabPage(strings.getString(R.string.ui_debug), actions = { HeaderAction("返回设置") { debug = false } }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 ProtocolDebugCard(lastMessage, onRaw)
             }
         }
     } else {
-        TabPage("设置", actions = {
+        TabPage(strings.getString(R.string.ui_settings), actions = {
             if (showAdmin || devMode || configured) {
                 Box {
-                    HeaderAction("更多") { expanded = true }
+                    HeaderAction(strings.getString(R.string.ui_more)) { expanded = true }
                     DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                         if (showAdmin) DropdownMenuItem(
-                            text = { Text("管理") }, onClick = { expanded = false; onAdmin() },
+                            text = { Text(strings.getString(R.string.ui_manage)) }, onClick = { expanded = false; onAdmin() },
                         )
                         if (devMode) DropdownMenuItem(
-                            text = { Text("协议调试") }, onClick = { expanded = false; debug = true },
+                            text = { Text(strings.getString(R.string.ui_debug)) }, onClick = { expanded = false; if (onLab == null) debug = true else onLab() },
                         )
                         if (configured) DropdownMenuItem(
-                            text = { Text("退出连接") }, onClick = { expanded = false; onLogout() },
+                            text = { Text(strings.getString(R.string.ui_logout)) }, onClick = { expanded = false; onLogout() },
                         )
                     }
                 }

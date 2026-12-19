@@ -25,7 +25,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSoc
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import accounts_router, admin_router
+from app.api import accounts_router, admin_router, recovery_router
 from app.api.deps import require
 from app.config import removed_settings_present
 from app.core.security import describe_credential, extract_bearer, resolve_credential, resolve_principal
@@ -84,6 +84,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(recovery_router)
 app.include_router(accounts_router)
 app.include_router(admin_router)
 app.include_router(pattern_router)
@@ -500,6 +501,7 @@ async def safety_status(request: Request):
 @app.get("/health")
 async def health():
     return {
+        "version": "0.23.0",
         "status": "ok",
         "active_phones": registry.active_count,
         "banned_ips": ip_tracker.banned_count,

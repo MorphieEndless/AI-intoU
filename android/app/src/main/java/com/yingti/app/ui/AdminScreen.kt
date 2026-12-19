@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,6 +56,7 @@ fun AdminScreen(
     onBack: () -> Unit,
     onCopy: (String, String) -> Unit,
 ) {
+    val strings = LocalContext.current
     val actions = rememberAccountActions()
     var invites by remember { mutableStateOf<List<InviteInfo>?>(null) }
     var users by remember { mutableStateOf<List<UserInfo>?>(null) }
@@ -75,33 +78,33 @@ fun AdminScreen(
         val message = AdminLimits.inviteMessage(serverUrl, invite.code)
         AlertDialog(
             onDismissRequest = {},
-            title = { Text("邀请码已生成") },
+            title = { Text(strings.getString(R.string.ui_invited)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("邀请码只显示这一次，关闭后只能看到前 4 位。", style = MaterialTheme.typography.bodySmall,
+                    Text(strings.getString(R.string.ui_invite_once), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error)
                     OneTimeValue(invite.code, "admin-invite-code")
                     Text(
-                        "可用 ${invite.info.maxUses} 次" + (invite.info.expiresAt?.let { " · ${shortDate(it)} 过期" } ?: ""),
+                        "${strings.getString(R.string.ui_uses)} · ${invite.info.maxUses}" + (invite.info.expiresAt?.let { " · ${shortDate(it)}" } ?: ""),
                         style = MaterialTheme.typography.labelSmall,
                     )
                     YingtiPrimaryButton(
-                        onClick = { onCopy("邀请信息", message) },
+                        onClick = { onCopy(strings.getString(R.string.ui_invite), message) },
                         modifier = Modifier.fillMaxWidth().testTag("admin-copy-invite-message"),
-                    ) { Text("复制邀请信息（含服务器地址）") }
-                    OutlinedButton(onClick = { onCopy("邀请码", invite.code) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("只复制邀请码")
+                    ) { Text(strings.getString(R.string.ui_invite_copy)) }
+                    OutlinedButton(onClick = { onCopy(strings.getString(R.string.ui_invite), invite.code) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(strings.getString(R.string.ui_code_copy))
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { created = null }) { Text("完成") } },
+            confirmButton = { TextButton(onClick = { created = null }) { Text(strings.getString(R.string.ui_done)) } },
         )
     }
     revokingInvite?.let { invite ->
         ConfirmDialog(
-            title = "撤销邀请码 ${invite.prefix}…？",
-            message = "撤销后这个码不能再注册新账号；已经用它注册的账号不受影响。",
-            confirmLabel = "撤销",
+            title = strings.getString(R.string.ui_revoke_label, invite.prefix + "…"),
+            message = strings.getString(R.string.ui_revoke_invite),
+            confirmLabel = strings.getString(R.string.ui_revoke),
             onConfirm = { actions.run { api.revokeInvite(invite.id); invites = api.invites() } },
             onDismiss = { revokingInvite = null },
         )
@@ -109,40 +112,42 @@ fun AdminScreen(
     togglingUser?.let { user ->
         val disabling = user.isActive
         ConfirmDialog(
-            title = if (disabling) "停用「${user.username}」？" else "启用「${user.username}」？",
-            message = if (disabling) "会立即急停并断开 TA 的手机，TA 的所有 token 和登录都会失效，直到重新启用。数据会保留。"
-            else "TA 可以重新登录，之前未撤销的 token 也会恢复可用。",
-            confirmLabel = if (disabling) "停用" else "启用",
+            title = if (disabling) strings.getString(R.string.ui_disable_name, user.username) else strings.getString(R.string.ui_enable_name, user.username),
+            message = if (disabling) strings.getString(R.string.ui_disable_message)
+            else strings.getString(R.string.ui_enable_message),
+            confirmLabel = if (disabling) strings.getString(R.string.ui_disable) else strings.getString(R.string.ui_enable),
             destructive = disabling,
             onConfirm = {
                 actions.run {
                     api.setUserActive(user.id, !disabling)
                     users = api.users()
-                    notice = if (disabling) "已停用 ${user.username}" else "已启用 ${user.username}"
+                    notice = if (disabling) strings.getString(R.string.ui_disabled) + " · " + user.username else strings.getString(R.string.ui_enable) + " · " + user.username
                 }
             },
             onDismiss = { togglingUser = null },
         )
     }
+    var issued by remember { mutableStateOf<String?>(null) }
     resettingUser?.let { user ->
-        ResetPasswordDialog(
-            username = user.username,
-            busy = actions.busy,
+        ConfirmDialog(
+            title = strings.getString(R.string.ui_issue_title),
+            message = user.username + " · " + strings.getString(R.string.ui_expiry),
+            confirmLabel = strings.getString(R.string.ui_issue),
+            onConfirm = { actions.run { issued = api.issueTemporaryPassword(user.id) } },
             onDismiss = { resettingUser = null },
-            onReset = { password ->
-                actions.run {
-                    api.resetUserPassword(user.id, password)
-                    resettingUser = null
-                    notice = "已重置 ${user.username} 的密码，请私下把新密码告诉 TA"
-                }
-            },
         )
     }
+    issued?.let {
+        AlertDialog(onDismissRequest = {}, title = { Text(strings.getString(R.string.ui_temporary)) },
+            text = { Column { Text(strings.getString(R.string.ui_private)); OneTimeValue(it, "temporary-password") } },
+            confirmButton = { TextButton({ issued = null }) { Text(strings.getString(R.string.ui_done)) } })
+    }
 
-    SubPage(title = "管理", onBack = onBack, onRefresh = ::reload, busy = actions.busy) {
+    SubPage(title = strings.getString(R.string.ui_manage), onBack = onBack, onRefresh = ::reload, busy = actions.busy) {
         ErrorBanner(actions.error)
         notice?.let { NoticeBanner(it) }
 
+        AuthenticatorPanel(api, actions)
         InviteForm(busy = actions.busy) { uses, days, note ->
             actions.run {
                 created = api.createInvite(uses, days, note)
@@ -150,19 +155,19 @@ fun AdminScreen(
             }
         }
 
-        SettingsSection("邀请码") {
+        SettingsSection(strings.getString(R.string.ui_invite)) {
             val list = invites
             when {
-                list == null -> Text(if (actions.busy) "加载中…" else "还没加载，点右上角的「刷新」。", style = MaterialTheme.typography.bodySmall)
-                list.isEmpty() -> Text("还没有生成过邀请码。", style = MaterialTheme.typography.bodySmall)
+                list == null -> Text(if (actions.busy) strings.getString(R.string.ui_loading) else strings.getString(R.string.ui_refresh_hint), style = MaterialTheme.typography.bodySmall)
+                list.isEmpty() -> Text(strings.getString(R.string.ui_no_invites), style = MaterialTheme.typography.bodySmall)
                 else -> list.forEach { invite -> InviteRow(invite) { revokingInvite = invite } }
             }
         }
 
-        SettingsSection("用户") {
+        SettingsSection(strings.getString(R.string.ui_users)) {
             val list = users
             when {
-                list == null -> Text(if (actions.busy) "加载中…" else "还没加载，点右上角的「刷新」。", style = MaterialTheme.typography.bodySmall)
+                list == null -> Text(if (actions.busy) strings.getString(R.string.ui_loading) else strings.getString(R.string.ui_refresh_hint), style = MaterialTheme.typography.bodySmall)
                 else -> list.forEach { user ->
                     UserRow(
                         user = user,
@@ -178,18 +183,19 @@ fun AdminScreen(
 
 @Composable
 private fun InviteForm(busy: Boolean, onCreate: (Int, Int, String) -> Unit) {
+    val strings = LocalContext.current
     var uses by remember { mutableStateOf("1") }
     var days by remember { mutableStateOf("7") }
     var note by remember { mutableStateOf("") }
     val usesValue = AdminLimits.uses(uses)
     val daysValue = AdminLimits.days(days)
-    SettingsSection("生成邀请码") {
+    SettingsSection(strings.getString(R.string.ui_invite_create)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = uses,
                 onValueChange = { uses = it.filter(Char::isDigit).take(2) },
                 modifier = Modifier.weight(1f).testTag("admin-invite-uses"),
-                label = { Text("可用次数") },
+                label = { Text(strings.getString(R.string.ui_uses)) },
                 singleLine = true,
                 isError = usesValue == null,
                 supportingText = { Text("1–${AdminLimits.MAX_USES}") },
@@ -199,7 +205,7 @@ private fun InviteForm(busy: Boolean, onCreate: (Int, Int, String) -> Unit) {
                 value = days,
                 onValueChange = { days = it.filter(Char::isDigit).take(2) },
                 modifier = Modifier.weight(1f).testTag("admin-invite-days"),
-                label = { Text("有效天数") },
+                label = { Text(strings.getString(R.string.ui_validity)) },
                 singleLine = true,
                 isError = daysValue == null,
                 supportingText = { Text("1–${AdminLimits.MAX_DAYS}") },
@@ -210,49 +216,50 @@ private fun InviteForm(busy: Boolean, onCreate: (Int, Int, String) -> Unit) {
             value = note,
             onValueChange = { note = it.take(AdminLimits.MAX_NOTE) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("备注（可选）") },
-            placeholder = { Text("例如：给群里的小明") },
+            label = { Text(strings.getString(R.string.ui_note_optional)) },
+            placeholder = { Text(strings.getString(R.string.ui_note_example)) },
             singleLine = true,
         )
         YingtiPrimaryButton(
             onClick = { if (usesValue != null && daysValue != null) onCreate(usesValue, daysValue, note) },
             modifier = Modifier.fillMaxWidth().testTag("admin-invite-create"),
             enabled = !busy && usesValue != null && daysValue != null,
-        ) { Text("生成邀请码") }
+        ) { Text(strings.getString(R.string.ui_invite_create)) }
     }
 }
 
 @Composable
 private fun InviteRow(invite: InviteInfo, onRevoke: () -> Unit) {
+    val strings = LocalContext.current
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("${invite.prefix}-…", style = MaterialTheme.typography.bodyLarge, fontFamily = FontFamily.Monospace)
-                    StatusPill(inviteStateLabel(invite.state), emphasized = invite.state == "active")
+                    StatusPill(strings.statusText(inviteStateLabel(invite.state)), emphasized = invite.state == "active")
                 }
                 if (invite.note.isNotBlank()) {
                     Text(invite.note, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(
                     buildString {
-                        append("已用 ${invite.usedCount}/${invite.maxUses}")
+                        append("${strings.getString(R.string.ui_uses)} · ${invite.usedCount}/${invite.maxUses}")
                         append(" · ")
-                        append(invite.expiresAt?.let { "${shortDate(it)} 过期" } ?: "永不过期")
+                        append(invite.expiresAt?.let { "${shortDate(it)}" } ?: strings.getString(R.string.ui_never))
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (invite.usedBy.isNotEmpty()) {
                     Text(
-                        "使用者：" + invite.usedBy.joinToString("、"),
+                        strings.getString(R.string.ui_users) + " · " + invite.usedBy.joinToString("、"),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (invite.state == "active") {
-                TextButton(onClick = onRevoke) { Text("撤销", color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onRevoke) { Text(strings.getString(R.string.ui_revoke), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
@@ -260,6 +267,7 @@ private fun InviteRow(invite: InviteInfo, onRevoke: () -> Unit) {
 
 @Composable
 private fun UserRow(user: UserInfo, isSelf: Boolean, onToggle: () -> Unit, onReset: () -> Unit) {
+    val strings = LocalContext.current
     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -270,26 +278,26 @@ private fun UserRow(user: UserInfo, isSelf: Boolean, onToggle: () -> Unit, onRes
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (isSelf) StatusPill("我", emphasized = true)
+                if (isSelf) StatusPill(strings.getString(R.string.ui_self), emphasized = true)
                 if (user.isAdmin) StatusPill("owner")
-                if (!user.isActive) StatusPill("已停用")
-                StatusPill(if (user.phoneOnline) "手机在线" else "手机离线", emphasized = user.phoneOnline)
+                if (!user.isActive) StatusPill(strings.getString(R.string.ui_disabled))
+                StatusPill(if (user.phoneOnline) strings.getString(R.string.ui_phone_online) else strings.getString(R.string.ui_phone_off), emphasized = user.phoneOnline)
             }
             Text(
                 buildString {
-                    append("注册 ").append(shortDate(user.createdAt))
+                    append(strings.getString(R.string.ui_created, shortDate(user.createdAt)))
                     append(" · AI token ${user.activeTokens["agent"] ?: 0}")
-                    append(" · 手机 token ${user.activeTokens["phone"] ?: 0}")
+                    append(" · ${strings.getString(R.string.ui_phone)} token ${user.activeTokens["phone"] ?: 0}")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (!isSelf) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onReset) { Text("重置密码") }
+                    if (user.isActive && !user.isAdmin) OutlinedButton(onClick = onReset) { Text(strings.getString(R.string.ui_temporary)) }
                     OutlinedButton(onClick = onToggle) {
                         Text(
-                            if (user.isActive) "停用" else "启用",
+                            if (user.isActive) strings.getString(R.string.ui_disable) else strings.getString(R.string.ui_enable),
                             color = if (user.isActive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -297,34 +305,4 @@ private fun UserRow(user: UserInfo, isSelf: Boolean, onToggle: () -> Unit, onRes
             }
         }
     }
-}
-
-@Composable
-private fun ResetPasswordDialog(username: String, busy: Boolean, onDismiss: () -> Unit, onReset: (String) -> Unit) {
-    var password by remember { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
-    val valid = password.length >= AdminLimits.MIN_PASSWORD
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("重置「$username」的密码") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "旧密码立即失效。已签发的 token 和已登录的会话（最长 24 小时）不受影响；想让 TA 立刻下线，请用「停用」。",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                SecretField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = "新密码（至少 ${AdminLimits.MIN_PASSWORD} 位）",
-                    visible = visible,
-                    onToggleVisibility = { visible = !visible },
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onReset(password) }, enabled = valid && !busy) { Text("重置") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
-    )
 }

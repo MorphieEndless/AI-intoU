@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -17,8 +19,9 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 internal fun ThemePicker(dark: Boolean, selected: String, onSelect: (String) -> Unit) {
+    val strings = LocalContext.current
     val current = YingtiPalettes.firstOrNull { it.key == selected } ?: YingtiPalettes.first()
-    Text("配色主题", style = MaterialTheme.typography.labelLarge)
+    Text(strings.getString(R.string.ui_theme), style = MaterialTheme.typography.labelLarge)
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemeGrid(YingtiPalettes, dark, current.key, onSelect)
     }
@@ -28,6 +31,7 @@ internal fun ThemePicker(dark: Boolean, selected: String, onSelect: (String) -> 
 private fun ThemeGrid(
     palettes: List<YingtiPalette>, dark: Boolean, selected: String, onSelect: (String) -> Unit,
 ) {
+    val strings = LocalContext.current
     BoxWithConstraints {
         val columns = if (maxWidth < 248.dp) 1 else 2
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -57,8 +61,8 @@ private fun ThemeGrid(
                                     Box(Modifier.size(16.dp).background(colors.primaryContainer, CircleShape))
                                     Box(Modifier.size(16.dp).background(colors.primary, CircleShape))
                                 }
-                                Text(palette.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                if (active) Icon(Icons.Filled.Check, "当前", Modifier.size(16.dp))
+                                Text(strings.statusText(palette.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                if (active) Icon(Icons.Filled.Check, strings.getString(R.string.ui_current), Modifier.size(16.dp))
                             }
                         }
                     }
