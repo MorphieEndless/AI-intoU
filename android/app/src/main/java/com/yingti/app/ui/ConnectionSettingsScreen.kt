@@ -8,18 +8,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import com.yingti.app.BuildConfig
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
@@ -52,26 +48,27 @@ private const val CONFIRM_TAIL_LENGTH = 20
 private const val FALLBACK_CONFIRM_PHRASE = "CONFIRM-DELETE-LOCAL-HISTORY"
 
 @Composable
-fun ConnectionSettingsScreen(
+internal fun ConnectionSettingsScreen(
     initialConfig: ConnectionConfig,
     initialPassword: String = "",
     loading: Boolean,
     status: String?,
     error: String?,
-    canCancel: Boolean,
     darkTheme: Boolean,
     paletteKey: String,
     devMode: Boolean,
     onDarkThemeChange: (Boolean) -> Unit,
     onPaletteChange: (String) -> Unit,
     onDevModeChange: (Boolean) -> Unit,
-    onCancel: () -> Unit,
     onSave: (ConnectionConfig, String, Boolean) -> Unit,
     onCopy: (String, String) -> Unit,
     onClearHistory: () -> Unit = {},
     onRegister: (ConnectionConfig, String, String, Boolean) -> Unit = { _, _, _, _ -> },
     onOpenAiAccess: () -> Unit = {},
     onCheckUpdate: () -> Unit = {},
+    background: PageBackground? = null,
+    experiments: Boolean = false,
+    onExperimentsChange: (Boolean) -> Unit = {},
     recording: Boolean = true,
     onRecordingChange: (Boolean) -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
@@ -247,289 +244,266 @@ fun ConnectionSettingsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)) {
-                if (canCancel) IconButton(onClick = onCancel) { Icon(Icons.Outlined.ArrowBack, "返回") }
-                Column(Modifier.padding(start = if (canCancel) 4.dp else 12.dp)) {
-                    Text("连接设置", style = MaterialTheme.typography.headlineSmall)
+    // 引导卡在列顶；「新手引导重放」点击后回到顶部让它进入视野。
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    Column(
+        Modifier.fillMaxSize().verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
+    ) {
+        onboarding?.invoke()
+
+        SettingsSection("登录认证") {
+            OutlinedTextField(
+                value = server,
+                onValueChange = { server = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("服务器地址") },
+                placeholder = { Text("https://your-server.example.com") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            if (isHttp) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
+                    Text(
+                        "HTTP 不加密账号、Bearer Token 和控制命令，只建议在可信局域网或 VPN 内使用。",
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
             }
-        },
-    ) { padding ->
-        // 引导卡在列顶；「新手引导重放」点击后回到顶部让它进入视野。
-        val scroll = rememberScrollState()
-        val scope = rememberCoroutineScope()
-        Column(
-            Modifier.padding(padding).fillMaxSize().verticalScroll(scroll)
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            onboarding?.invoke()
-
-            SettingsSection("服务器") {
-                OutlinedTextField(
-                    value = server,
-                    onValueChange = { server = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("服务器地址") },
-                    placeholder = { Text("https://your-server.example.com") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            Text("认证方式", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilterChip(
+                    selected = authMode == AuthMode.TOKEN,
+                    onClick = { authMode = AuthMode.TOKEN },
+                    label = { Text("手机 Token") },
                 )
-                if (isHttp) {
-                    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
-                        Text(
-                            "HTTP 不加密账号、Bearer Token 和控制命令，只建议在可信局域网或 VPN 内使用。",
-                            Modifier.fillMaxWidth().padding(14.dp),
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
+                FilterChip(
+                    selected = authMode == AuthMode.ACCOUNT,
+                    onClick = { authMode = AuthMode.ACCOUNT },
+                    label = { Text("账号登录") },
+                )
+            }
+            if (authMode == AuthMode.TOKEN) {
+                SecretField(
+                    value = token,
+                    onValueChange = { token = it },
+                    label = "手机 Token（aiu_phone_…）",
+                    visible = showSecret,
+                    onToggleVisibility = { showSecret = !showSecret },
+                )
+            } else {
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("用户名") },
+                    leadingIcon = { Icon(Icons.Outlined.Person, null) },
+                    singleLine = true,
+                )
+                SecretField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "密码",
+                    visible = showSecret,
+                    onToggleVisibility = { showSecret = !showSecret },
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = rememberPassword, onCheckedChange = { rememberPassword = it })
+                    Text("记住密码（加密存储，下次自动填充）", style = MaterialTheme.typography.bodySmall)
                 }
             }
-
-            SettingsSection("认证方式") {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
-                        selected = authMode == AuthMode.TOKEN,
-                        onClick = { authMode = AuthMode.TOKEN },
-                        label = { Text("手机 Token") },
-                    )
-                    FilterChip(
-                        selected = authMode == AuthMode.ACCOUNT,
-                        onClick = { authMode = AuthMode.ACCOUNT },
-                        label = { Text("账号登录") },
-                    )
+            if (authMode == AuthMode.ACCOUNT) {
+                TextButton(onClick = { registering = !registering }, contentPadding = PaddingValues(0.dp)) {
+                    Text(if (registering) "▾ 已有账号，直接登入" else "▸ 有邀请码？注册新账号")
                 }
-                if (authMode == AuthMode.TOKEN) {
-                    SecretField(
-                        value = token,
-                        onValueChange = { token = it },
-                        label = "手机 Token（aiu_phone_…）",
-                        visible = showSecret,
-                        onToggleVisibility = { showSecret = !showSecret },
-                    )
-                } else {
+                if (registering) {
                     OutlinedTextField(
-                        value = username,
-                        onValueChange = { username = it },
+                        value = inviteCode,
+                        onValueChange = { inviteCode = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("用户名") },
-                        leadingIcon = { Icon(Icons.Outlined.Person, null) },
+                        label = { Text("邀请码（XXXX-XXXX-XXXX）") },
                         singleLine = true,
                     )
                     SecretField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = "密码",
+                        value = confirmPassword,
+                        onValueChange = { confirmPassword = it },
+                        label = "确认密码",
                         visible = showSecret,
                         onToggleVisibility = { showSecret = !showSecret },
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = rememberPassword, onCheckedChange = { rememberPassword = it })
-                        Text("记住密码（加密存储，下次自动填充）", style = MaterialTheme.typography.bodySmall)
+                    if (confirmPassword.isNotEmpty() && confirmPassword != password) {
+                        Text("两次输入的密码不一致", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                if (authMode == AuthMode.ACCOUNT) {
-                    TextButton(onClick = { registering = !registering }, contentPadding = PaddingValues(0.dp)) {
-                        Text(if (registering) "▾ 已有账号，直接登入" else "▸ 有邀请码？注册新账号")
-                    }
-                    if (registering) {
-                        OutlinedTextField(
-                            value = inviteCode,
-                            onValueChange = { inviteCode = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = { Text("邀请码（XXXX-XXXX-XXXX）") },
-                            singleLine = true,
-                        )
-                        SecretField(
-                            value = confirmPassword,
-                            onValueChange = { confirmPassword = it },
-                            label = "确认密码",
-                            visible = showSecret,
-                            onToggleVisibility = { showSecret = !showSecret },
-                        )
-                        if (confirmPassword.isNotEmpty() && confirmPassword != password) {
-                            Text("两次输入的密码不一致", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-                val registerMode = authMode == AuthMode.ACCOUNT && registering
-                val registerReady = formReady && inviteCode.isNotBlank() && password.length >= 8 && confirmPassword == password
-                // 登入：原「保存并启动」，位于记住密码下方，两种认证方式都从这里提交。
-                YingtiPrimaryButton(
-                    onClick = {
-                        if (registerMode) onRegister(draft, inviteCode.trim(), password, rememberPassword)
-                        else onSave(draft, password, rememberPassword)
-                    },
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    enabled = !loading && (if (registerMode) registerReady else formReady),
-                ) {
-                    if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    else Text(if (registerMode) "注册并登入" else "登入")
-                }
-                if (registerMode && password.isNotEmpty() && password.length < 8) {
-                    Text("密码至少 8 位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 }
             }
+            val registerMode = authMode == AuthMode.ACCOUNT && registering
+            val registerReady = formReady && inviteCode.isNotBlank() && password.length >= 8 && confirmPassword == password
+            // 登入：原「保存并启动」，位于记住密码下方，两种认证方式都从这里提交。
+            YingtiPrimaryButton(
+                onClick = {
+                    if (registerMode) onRegister(draft, inviteCode.trim(), password, rememberPassword)
+                    else onSave(draft, password, rememberPassword)
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                enabled = !loading && (if (registerMode) registerReady else formReady),
+            ) {
+                if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else Text(if (registerMode) "注册并登入" else "登入")
+            }
+            if (registerMode && password.isNotEmpty() && password.length < 8) {
+                Text("密码至少 8 位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
 
-            status?.let {
-                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
-                    Text(it, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
+        status?.let {
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.medium) {
+                Text(it, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
-            error?.let {
-                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
-                    Text(it, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
-                }
+        }
+        error?.let {
+            Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
+                Text(it, Modifier.fillMaxWidth().padding(14.dp), color = MaterialTheme.colorScheme.onErrorContainer)
             }
+        }
 
-            SettingsSection("外观") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("深色模式", style = MaterialTheme.typography.bodyLarge)
-                    }
-                    Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
-                }
-                Text("UI 版式", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
-                YingtiPalettes.forEach { palette ->
-                    val selected = palette.key == paletteKey
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                if (selected) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            )
-                            .clickable { onPaletteChange(palette.key) }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(20.dp).background(if (darkTheme) palette.dark.primary else palette.light.primary, CircleShape))
-                        Spacer(Modifier.width(10.dp))
-                        Text(palette.name, style = MaterialTheme.typography.bodyMedium)
-                        Spacer(Modifier.weight(1f))
-                        if (selected) {
-                            Text("当前", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
-
-            SettingsSection("悬浮球") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("红色悬浮球（急停 / 继续）", style = MaterialTheme.typography.bodyLarge)
-                    }
-                    Switch(checked = overlayEnabled, onCheckedChange = onOverlayChange, modifier = Modifier.testTag("overlay-switch"))
-                }
-                if (overlayEnabled && !overlayPermitted) {
-                    Text("需要授予“显示在其他应用上层”权限", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    TextButton(onClick = onRequestOverlayPermission) { Text("去开启") }
-                }
-            }
-
-            SettingsSection("数据管理") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("记录日志", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "关闭后不再记录新操作，已有日志保留，使用频率仍会统计。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                    Switch(
-                        checked = recording,
-                        onCheckedChange = onRecordingChange,
-                        modifier = Modifier.testTag("log-recording-switch"),
-                    )
-                }
-            }
-
-            SettingsSection("开发者模式") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("协议调试入口", style = MaterialTheme.typography.bodyLarge)
-                    }
-                    Switch(checked = devMode, onCheckedChange = onDevModeChange)
-                }
-            }
-
-            if (configured) {
-                SettingsSection("AI 接入") {
-                    Text(
-                        "为 RikkaHub、Cherry Studio、Claude Desktop 等 AI 客户端生成专用 token，一键复制 MCP 配置。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                    YingtiPrimaryButton(onClick = onOpenAiAccess, modifier = Modifier.fillMaxWidth()) { Text("打开 AI 接入") }
-                }
-            }
-
-            SettingsSection("关于") {
+        if (configured) {
+            SettingsSection("AI 接入") {
                 Text(
-                    "AI-intoU · 樱趣  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "为 RikkaHub、Cherry Studio、Claude Desktop 等 AI 客户端生成专用 token，一键复制 MCP 配置。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                YingtiPrimaryButton(onClick = onOpenAiAccess, modifier = Modifier.fillMaxWidth()) { Text("打开 AI 接入") }
+            }
+        }
+
+        SettingsSection("外观与悬浮球") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("深色模式", style = MaterialTheme.typography.bodyLarge)
+                }
+                Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
+            }
+            ThemePicker(darkTheme, paletteKey, onPaletteChange)
+            if (background != null) {
+                HorizontalDivider()
+                Text("自定义背景图片", style = MaterialTheme.typography.bodyLarge)
+                BackgroundActions(background)
+                if (background.image != null) {
+                    TransparencySlider("底图透明度", background.transparency) { background.transparency = it }
+                }
+                TransparencySlider("气泡透明度", background.bubbleTransparency) { background.bubbleTransparency = it }
+                if (background.image != null) GlassStrengthSlider(background)
+            }
+            HorizontalDivider()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("红色悬浮球（急停 / 继续）", style = MaterialTheme.typography.bodyLarge)
+                }
+                Switch(checked = overlayEnabled, onCheckedChange = onOverlayChange, modifier = Modifier.testTag("overlay-switch"))
+            }
+            if (overlayEnabled && !overlayPermitted) {
+                Text("需要授予“显示在其他应用上层”权限", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                TextButton(onClick = onRequestOverlayPermission) { Text("去开启") }
+            }
+        }
+
+        SettingsSection("数据管理") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("记录日志", style = MaterialTheme.typography.bodyLarge)
+                }
+                Switch(
+                    checked = recording,
+                    onCheckedChange = onRecordingChange,
+                    modifier = Modifier.testTag("log-recording-switch"),
+                )
+            }
+        }
+
+        SettingsSection("开发者选项") {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("协议调试入口", style = MaterialTheme.typography.bodyLarge)
+                }
+                Switch(checked = devMode, onCheckedChange = onDevModeChange)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("实验性功能", style = MaterialTheme.typography.bodyLarge)
+                }
+                Switch(
+                    checked = experiments,
+                    onCheckedChange = onExperimentsChange,
+                    modifier = Modifier.testTag("experiments-switch"),
+                )
+            }
+        }
+
+        SettingsSection("关于") {
+            Text(
+                "AI-intoU 樱趣  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(
+                onClick = onCheckUpdate,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("检查更新") }
+            OutlinedButton(
+                onClick = {
+                    onReplayOnboarding()
+                    scope.launch { scroll.animateScrollTo(0) }
+                },
+                modifier = Modifier.fillMaxWidth().testTag("replay-onboarding"),
+            ) { Text("新手引导重放") }
+            OutlinedButton(
+                onClick = { openProjectPage(UpdateSources.REPO_PAGE) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("作者信息") }
+        }
+
+        // 新增：破坏性操作卡片（微微标红以示警告）
+        Surface(
+            modifier = Modifier.frostedBackground(),
+            shape = PageStyle.cardShape,
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f * LocalBubbleAlpha.current),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    "破坏性操作",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    "清除本机记录的操作日志、使用频率及波形播放统计，此操作无法撤销。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 OutlinedButton(
-                    onClick = onCheckUpdate,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text("检查更新") }
-                OutlinedButton(
                     onClick = {
-                        onReplayOnboarding()
-                        scope.launch { scroll.animateScrollTo(0) }
+                        clearConfirmInput = ""
+                        pasteBlocked = false
+                        showClearDialog = true
                     },
-                    modifier = Modifier.fillMaxWidth().testTag("replay-onboarding"),
-                ) { Text("新手引导重放") }
-                OutlinedButton(
-                    onClick = { openProjectPage(UpdateSources.REPO_PAGE) },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("作者信息") }
-            }
-
-            // 新增：破坏性操作卡片（微微标红以示警告）
-            Surface(
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.22f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.40f)),
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(
-                        "破坏性操作",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    Text(
-                        "清除本机记录的操作日志、使用频率及波形播放统计，此操作无法撤销。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            clearConfirmInput = ""
-                            pasteBlocked = false
-                            showClearDialog = true
-                        },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("清除本机记录")
-                    }
+                    Text("清除本机记录")
                 }
             }
-
-            Spacer(Modifier.height(24.dp))
         }
+
+        Spacer(Modifier.height(24.dp))
     }
 }
 
@@ -592,10 +566,15 @@ internal fun McpCopyFieldRow(
 }
 
 @Composable
+internal fun GlassStrengthSlider(background: PageBackground) {
+    TransparencySlider("毛玻璃强度", background.glassStrength, background::changeGlassStrength)
+}
+
+@Composable
 internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = MaterialTheme.shapes.extraLarge, tonalElevation = 1.dp) {
+    Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(
-            Modifier.fillMaxWidth().padding(18.dp),
+            Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium)

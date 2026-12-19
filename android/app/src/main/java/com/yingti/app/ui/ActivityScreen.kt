@@ -29,18 +29,11 @@ fun ActivityScreen(
     var source by remember { mutableStateOf<OperationSource?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     // 页头（标题、热力图、筛选）固定，只有下方日志列表滚动。
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("日志", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(
-                onClick = { confirmClear = true },
-                enabled = history.events.isNotEmpty(),
-                modifier = Modifier.testTag("log-clear"),
-            ) { Text("清空") }
+    TabPage("日志", actions = {
+        HeaderAction("清空", Modifier.testTag("log-clear"), enabled = history.events.isNotEmpty()) {
+            confirmClear = true
         }
+    }) {
         UsageHeatmap(history.days)
         if (!history.recording) {
             Text(
@@ -70,7 +63,7 @@ fun ActivityScreen(
         val visible = remember(history.events, source) { history.events.filter { source == null || it.source == source } }
         LazyColumn(
             Modifier.fillMaxWidth().weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             if (visible.isEmpty()) item { Text("暂无操作记录。连接设备后的新操作会显示在这里。") }
@@ -105,8 +98,8 @@ private fun LogEntry(event: OperationEvent) {
         Instant.ofEpochMilli(event.time).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss"))
     }
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
+        Column(Modifier.fillMaxWidth().padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(event.action, style = MaterialTheme.typography.titleMedium)
             Text(
                 "${event.source.label} · ${event.status.label}",
@@ -132,8 +125,8 @@ private fun UsageHeatmap(days: Map<String, Int>) {
         scheme.primary.copy(alpha = .45f), scheme.primary.copy(alpha = .7f), scheme.primary)
     val scroll = rememberScrollState()
     LaunchedEffect(weeks, scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Surface(shape = RoundedCornerShape(24.dp), color = scheme.surfaceContainerLow) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Surface(modifier = Modifier.testTag("usage-heatmap").frostedBackground(), shape = PageStyle.cardShape, color = scheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current)) {
+        Column(Modifier.fillMaxWidth().padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("使用频率", style = MaterialTheme.typography.titleLarge)
             Text("今日 ${days[today.toString()] ?: 0} 次 · 近 7 天 ${(0L..6L).sumOf { days[today.minusDays(it).toString()] ?: 0 }} 次",
                 color = scheme.primary)

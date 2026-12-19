@@ -89,8 +89,14 @@ class MainActivity : ComponentActivity() {
             val context = LocalContext.current
             var darkTheme by remember { mutableStateOf(UiPrefs.darkTheme(context)) }
             var paletteKey by remember { mutableStateOf(UiPrefs.paletteKey(context)) }
+            var experiments by remember { mutableStateOf(UiPrefs.experiments(context)) }
             var devMode by remember { mutableStateOf(UiPrefs.devMode(context)) }
-            YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey) {
+            val background = rememberPageBackground()
+            YingtiTheme(darkTheme = darkTheme, paletteKey = paletteKey, wallpaper = background.image,
+                wallpaperOpacity = 1f - background.transparency,
+                bubbleOpacity = 1f - background.bubbleTransparency,
+                glassStrength = background.glassStrength,
+            ) {
                 val scope = rememberCoroutineScope()
                 val bridge by AppState.state.collectAsStateWithLifecycle()
                 val serviceRunning = bridge.serviceRunning
@@ -335,7 +341,6 @@ class MainActivity : ComponentActivity() {
                                         loading = loading,
                                         status = connectionStatus,
                                         error = connectionError,
-                                        canCancel = false,
                                         darkTheme = darkTheme,
                                         paletteKey = paletteKey,
                                         devMode = devMode,
@@ -346,6 +351,12 @@ class MainActivity : ComponentActivity() {
                                         onPaletteChange = {
                                             paletteKey = it
                                             UiPrefs.setPaletteKey(context, it)
+                                        },
+                                        background = background,
+                                        experiments = experiments,
+                                        onExperimentsChange = {
+                                            experiments = it
+                                            UiPrefs.setExperiments(context, it)
                                         },
                                         onDevModeChange = {
                                             devMode = it
@@ -359,11 +370,6 @@ class MainActivity : ComponentActivity() {
                                             if (serviceRunning || configured) RelayService.send(context, RelayService.ACTION_OVERLAY_REFRESH)
                                         },
                                         onRequestOverlayPermission = ::requestOverlayPermission,
-                                        onCancel = {
-                                            connectionStatus = null
-                                            connectionError = null
-                                            screen = AppScreen.DASHBOARD
-                                        },
                                         onSave = { config, password, rememberPassword ->
                                             saveAndStart(config, password, rememberPassword)
                                         },

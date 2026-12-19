@@ -1,6 +1,18 @@
 package com.yingti.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,44 +35,85 @@ fun AppNavigation(screen: AppScreen, onScreen: (AppScreen) -> Unit, content: @Co
     // Sub-pages of 设置 go back to 设置; every other tab goes back to 玩具.
     BackHandler(screen != AppScreen.DASHBOARD) { onScreen(screen.parentTab.takeIf { it != screen } ?: AppScreen.DASHBOARD) }
     Scaffold(
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            NavigationBar {
-                val tabs = listOf(
-                    Triple(AppScreen.DASHBOARD, "玩具", Icons.Outlined.Bluetooth),
-                    Triple(AppScreen.PATTERNS, "波形库", Icons.Outlined.Waves),
-                    Triple(AppScreen.LOGS, "日志", Icons.Outlined.History),
-                    Triple(AppScreen.SETTINGS, "设置", Icons.Outlined.Settings),
+        bottomBar = { FloatingNavigation(screen.parentTab, onScreen) },
+    ) { padding -> Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content() } }
+}
+
+private val mainTabs = listOf(
+    Triple(AppScreen.DASHBOARD, "玩具", Icons.Outlined.Bluetooth),
+    Triple(AppScreen.PATTERNS, "波形库", Icons.Outlined.Waves),
+    Triple(AppScreen.LOGS, "日志", Icons.Outlined.History),
+    Triple(AppScreen.SETTINGS, "设置", Icons.Outlined.Settings),
+)
+
+@Composable
+private fun FloatingNavigation(current: AppScreen, onScreen: (AppScreen) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
+    // Scaffold 为整个底栏（含留白和系统手势区）预留高度，列表末项仍然可以完整显示。
+    Surface(
+        modifier = Modifier
+            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+            .padding(horizontal = PageStyle.margin)
+            .padding(top = 8.dp, bottom = 8.dp)
+            .fillMaxWidth()
+            .testTag("floating-navigation")
+            .shadow(3.dp, shape, clip = false)
+            .frostedBackground(shape),
+        shape = shape,
+        color = colors.surfaceContainer.copy(alpha = if (LocalFrost.current != null) .78f else .94f),
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
+    ) {
+        Row(
+            Modifier.selectableGroup().padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            mainTabs.forEach { (target, label, icon) ->
+                val selected = current == target
+                val emphasis by animateFloatAsState(
+                    if (selected) 1f else 0f, animationSpec = tween(160), label = "tab highlight",
                 )
-                tabs.forEach { (target, label, icon) ->
-                    NavigationBarItem(
-                        selected = screen.parentTab == target,
-                        onClick = { onScreen(target) },
-                        icon = { Icon(icon, null) },
-                        label = { Text(label) },
+                val ink = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant
+                Column(
+                    modifier = Modifier.weight(1f)
+                        .heightIn(min = 56.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(colors.primaryContainer.copy(alpha = emphasis))
+                        .selectable(selected, role = Role.Tab, onClick = { onScreen(target) })
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                ) {
+                    Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(24.dp))
+                    Text(
+                        label, color = ink, style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
-        },
-    ) { padding -> Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) { content() } }
+        }
+    }
 }
 
 @Composable
 fun PatternLibraryPlaceholder(onSettings: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Spacer(Modifier.height(48.dp))
-        Text("先连接你的服务器", style = MaterialTheme.typography.titleLarge)
-        Text(
-            "波形库需要与你的云端服务器同步。请先到设置填写服务器地址与凭证，保存后即可查看云端波形库并重放。",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.secondary,
-            textAlign = TextAlign.Center,
-        )
-        Button(onClick = onSettings) { Text("打开设置") }
+    TabPage("波形库") {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("先连接你的服务器", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "波形库需要与你的云端服务器同步。请先到设置填写服务器地址与凭证，保存后即可查看云端波形库并重放。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.secondary,
+                textAlign = TextAlign.Center,
+            )
+            Button(onClick = onSettings) { Text("打开设置") }
+        }
     }
 }
 
@@ -77,17 +130,32 @@ fun SettingsPages(
 ) {
     var debug by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(devMode) { if (!devMode) debug = false }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            // 管理页：owner 账号可见，与开发者模式无关（开发者模式只控制协议调试）。
-            if (showAdmin && !debug) TextButton(onClick = onAdmin) { Text("管理") }
-            if (devMode) TextButton(onClick = { debug = !debug }) { Text(if (debug) "返回设置" else "协议调试") }
-            if (configured) TextButton(onClick = onLogout) { Text("退出连接") }
-        }
-        Box(Modifier.weight(1f)) {
-            if (debug && devMode) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
+    var expanded by remember { mutableStateOf(false) }
+    BackHandler(debug && devMode) { debug = false }
+    if (debug && devMode) {
+        TabPage("协议调试", actions = { HeaderAction("返回设置") { debug = false } }) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 ProtocolDebugCard(lastMessage, onRaw)
-            } else settings()
+            }
         }
+    } else {
+        TabPage("设置", actions = {
+            if (showAdmin || devMode || configured) {
+                Box {
+                    HeaderAction("更多") { expanded = true }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        if (showAdmin) DropdownMenuItem(
+                            text = { Text("管理") }, onClick = { expanded = false; onAdmin() },
+                        )
+                        if (devMode) DropdownMenuItem(
+                            text = { Text("协议调试") }, onClick = { expanded = false; debug = true },
+                        )
+                        if (configured) DropdownMenuItem(
+                            text = { Text("退出连接") }, onClick = { expanded = false; onLogout() },
+                        )
+                    }
+                }
+            }
+        }) { settings() }
     }
 }

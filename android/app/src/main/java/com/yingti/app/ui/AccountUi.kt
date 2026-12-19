@@ -122,8 +122,8 @@ fun SubPage(
             if (onRefresh != null) TextButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.testTag("subpage-refresh")) { Text("刷新", style = MaterialTheme.typography.labelLarge) }
         }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageStyle.margin, vertical = PageStyle.contentTop),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
             content = {
                 content()
                 Spacer(Modifier.height(24.dp))

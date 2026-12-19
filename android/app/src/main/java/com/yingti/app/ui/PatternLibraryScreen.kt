@@ -111,119 +111,108 @@ fun PatternLibraryScreen(
             finally { busy = busy - p.id }
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize().testTag("wave-library"), contentPadding = PaddingValues(18.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "波形库",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
+    TabPage("波形库", actions = {
+        HeaderAction(
+            "刷新", Modifier.semantics { contentDescription = "刷新波形库" }, enabled = !loading,
+        ) { scope.launch { repo.refresh() } }
+    }) {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                Modifier.fillMaxSize().testTag("wave-library"),
+                verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
+            ) {
+                item {
+                    LibraryFilters(filter) { value -> scope.launch { repo.select(value, repo.state.value.query) } }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = queryText,
+                        onValueChange = { queryText = it.take(120) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("wave-search"),
+                        placeholder = {
+                            Text(
+                                text = "搜索名字或备注",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        },
+                        trailingIcon = if (queryText.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { queryText = "" }) {
+                                    Icon(Icons.Outlined.Close, "清空搜索", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        } else null,
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        ),
                     )
-                    TextButton(
-                        enabled = !loading,
-                        onClick = { scope.launch { repo.refresh() } },
-                        modifier = Modifier.semantics { contentDescription = "刷新波形库" },
+                }
+                if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                error?.let { message -> item {
+                    Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("wave-error"))
+                } }
+                if (!loading && patterns.isEmpty() && error == null) item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text("刷新", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            text = if (state.query.isNotBlank()) "没有找到这段波形" else if (filter == "favorites") "收藏夹还空着" else "还没有标记喜欢的波形",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = if (state.query.isNotBlank()) "也可以搜索你留下的备注" else if (filter == "favorites") "点亮星星，下次就能直接找到" else "点亮爱心，让 AI 了解你的节奏偏好",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-            }
-            item {
-                LibraryFilters(filter) { value -> scope.launch { repo.select(value, repo.state.value.query) } }
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = queryText,
-                    onValueChange = { queryText = it.take(120) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("wave-search"),
-                    placeholder = {
-                        Text(
-                            text = "搜索名字或备注",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    },
-                    trailingIcon = if (queryText.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { queryText = "" }) {
-                                Icon(Icons.Outlined.Close, "清空搜索", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    } else null,
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    textStyle = MaterialTheme.typography.bodyMedium,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    ),
-                )
-            }
-            if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            error?.let { message -> item {
-                Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("wave-error"))
-            } }
-            if (!loading && patterns.isEmpty() && error == null) item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 36.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = if (state.query.isNotBlank()) "没有找到这段波形" else if (filter == "favorites") "收藏夹还空着" else "还没有标记喜欢的波形",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = if (state.query.isNotBlank()) "也可以搜索你留下的备注" else if (filter == "favorites") "点亮星星，下次就能直接找到" else "点亮爱心，让 AI 了解你的节奏偏好",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                items(patterns, key = { it.id }) { p ->
+                    PatternCard(
+                        p = p,
+                        connected = connected,
+                        playing = p.id == playingId,
+                        paused = paused,
+                        progress = if (p.id == playingId) playbackProgress else null,
+                        busy = p.id in busy,
+                        onLike = { update(p.id, JSONObject().put("is_liked", !p.isLiked)) },
+                        onFavorite = { update(p.id, JSONObject().put("is_favorite", !p.isFavorite)) },
+                        onPlay = { play(p) },
+                        onStop = onStop,
+                        onDetail = { actionError = null; focusNote = false; detailId = p.id },
+                        onDelete = { if (p.id != playingId) deleting = p },
+                        onEditNote = { actionError = null; focusNote = true; detailId = p.id },
                     )
                 }
-            }
-            items(patterns, key = { it.id }) { p ->
-                PatternCard(
-                    p = p,
-                    connected = connected,
-                    playing = p.id == playingId,
-                    paused = paused,
-                    progress = if (p.id == playingId) playbackProgress else null,
-                    busy = p.id in busy,
-                    onLike = { update(p.id, JSONObject().put("is_liked", !p.isLiked)) },
-                    onFavorite = { update(p.id, JSONObject().put("is_favorite", !p.isFavorite)) },
-                    onPlay = { play(p) },
-                    onStop = onStop,
-                    onDetail = { actionError = null; focusNote = false; detailId = p.id },
-                    onDelete = { if (p.id != playingId) deleting = p },
-                    onEditNote = { actionError = null; focusNote = true; detailId = p.id },
-                )
-            }
-            if (patterns.size < total) item {
-                TextButton(
-                    enabled = !loading,
-                    onClick = { scope.launch { repo.refresh(more = true) } },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("加载更多（${patterns.size} / $total）", style = MaterialTheme.typography.labelLarge)
+                if (patterns.size < total) item {
+                    TextButton(
+                        enabled = !loading,
+                        onClick = { scope.launch { repo.refresh(more = true) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("加载更多（${patterns.size} / $total）", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
+                item { Spacer(Modifier.height(48.dp)) }
             }
-            item { Spacer(Modifier.height(48.dp)) }
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
     val detail = patterns.find { it.id == detailId }
     detail?.let { p ->
@@ -310,6 +299,7 @@ internal fun LibraryFilters(selected: String, onSelect: (String) -> Unit) {
     }
 
     Surface(
+        modifier = Modifier.testTag("wave-filters"),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         shape = RoundedCornerShape(24.dp),
     ) {
@@ -442,16 +432,17 @@ internal fun PatternCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("card-${p.id}"),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+            .testTag("card-${p.id}")
+            .frostedBackground(),
+        shape = PageStyle.cardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = LocalBubbleAlpha.current),
         border = BorderStroke(
             width = if (playing) 1.5.dp else 1.dp,
             color = if (playing) MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
         ),
     ) {
-        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(PageStyle.cardPadding)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = p.name,

@@ -2,6 +2,7 @@ package com.yingti.app.ui
 
 import android.app.Application
 import android.os.Looper
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -56,6 +57,8 @@ class PatternLibraryScreenTest {
 
     @Test fun cardsFollowPrototypeAndExampleCannotBeDeleted() {
         show()
+        compose.onNodeWithTag("wave-filters").assertTopPositionInRootIsEqualTo(72.dp)
+            .assertLeftPositionInRootIsEqualTo(20.dp)
         compose.onNodeWithText("30×1·30秒").assertExists()
         compose.onNodeWithTag("like-builtin-wave").assertExists()
         compose.onNodeWithTag("favorite-builtin-wave").assertExists()
@@ -241,6 +244,7 @@ class PatternLibraryScreenTest {
     }
     @Test fun addNoteEntryOpensDetailWithNoteField() {
         show()
+        compose.onNodeWithTag("wave-library").performScrollToKey("def000111222")
         compose.onNodeWithTag("add-note-def000111222").performScrollTo().performClick()
         compose.onNodeWithTag("wave-note").assertExists()
     }
@@ -256,6 +260,7 @@ class PatternLibraryScreenTest {
         compose.waitForIdle()
         compose.onNodeWithText("24×5·120秒").assertExists()
 
+        compose.onNodeWithTag("wave-library").performScrollToKey("def000111222")
         compose.onNodeWithTag("detail-def000111222").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-plus").performScrollTo().performClick() // 19 → 20, the 10-minute cap
         compose.onNodeWithTag("repeat-plus").assertIsNotEnabled()

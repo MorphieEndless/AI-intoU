@@ -116,53 +116,30 @@ fun DashboardScreen(
         state.suctionIntensity > 0 && it.mode == state.suctionMode && it.level == state.suctionIntensity
     }
 
-    Scaffold(
-        topBar = {
-            Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SakuraLogo(Modifier.size(24.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Text(
-                        server.removePrefix("https://").ifBlank { "未登录" },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                IconButton(onClick = onToggleTheme) {
-                    Icon(
-                        if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        if (darkTheme) "切换亮色" else "切换深色",
-                    )
-                }
-                IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "连接设置") }
-                IconButton(onClick = onLogout) { Icon(Icons.Outlined.Logout, "清除凭证并退出") }
-                // v0.11.1: 红色急停已从顶栏移入设备卡右上角（见下），顶栏只留 3 个图标。
-            }
+    TabPage(stringResource(R.string.app_name), showLogo = true, actions = {
+        IconButton(onClick = onToggleTheme) {
+            Icon(
+                if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                if (darkTheme) "切换亮色" else "切换深色",
+            )
         }
-    ) { padding ->
+        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "设置") }
+        IconButton(onClick = onLogout) { Icon(Icons.Outlined.Logout, "清除凭证并退出") }
+    }) {
         Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.testTag("connection-cards").height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PageStyle.gap)) {
                 StatusCard(Modifier.weight(1f), Icons.Outlined.Bluetooth, "蓝牙", state.bleStatus)
-                StatusCard(Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus)
+                StatusCard(
+                    Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus,
+                    server.removePrefix("https://").ifBlank { "未登录" },
+                )
             }
 
-            Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
+                Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // 设备卡头部：设备名 + 状态在左，红色急停按钮固定在右上角（v0.11.1 起）。
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -304,14 +281,14 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String) {
+private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String, subtitle: String? = null) {
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.fillMaxHeight().frostedBackground(),
+        shape = PageStyle.cardShape,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,
     ) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(PageStyle.cardPadding)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
@@ -337,6 +314,13 @@ private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.ve
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (subtitle != null) {
+                Text(
+                    subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -355,8 +339,8 @@ private fun SuctionCard(
     onSuction: (Double, Int) -> Unit,
     onStopSuction: () -> Unit,
 ) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
-        Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
+        Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("吮吸", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 TabRow(
@@ -517,11 +501,12 @@ internal fun ProtocolDebugCard(lastMessage: String, onSendRaw: (String) -> Unit)
     var sentConfirm by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.frostedBackground(),
+        shape = PageStyle.cardShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = LocalBubbleAlpha.current),
         tonalElevation = 1.dp,
     ) {
-        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("协议调试", style = MaterialTheme.typography.titleMedium)
             Text(
                 "原始帧下发（大写 HEX，以 55AA 开头，必须为 8/9/10 字节）",
