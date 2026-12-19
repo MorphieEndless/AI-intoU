@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
+import androidx.annotation.MainThread
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.yingti.app.AppState
@@ -119,6 +120,7 @@ class RelayService : Service() {
 
     /** 暂停 / 继续共用入口；空闲时退化为全部停止 + 通知手机端急停。 */
     private fun togglePause() {
+        if (stopLocalDevice()) return
         scope.launch {
             initialized.await()
             if (destroying) return@launch
@@ -165,6 +167,7 @@ class RelayService : Service() {
     override fun onDestroy() {
         destroying = true
         overlay.hide()
+        ble.detachReceiver()
         relay?.stop() // prevent new commands before cancelling the current output
         // Lifecycle callbacks must never block the main looper on BLE pacing.
         scope.launch {
@@ -219,6 +222,43 @@ class RelayService : Service() {
     companion object {
         private val SERVICE_LOCK = Any()
         private var activeService: RelayService? = null
+        // The foreground service and its authenticated socket outlive the setup screen.
+        // Only an explicit connection borrows BLE. Ownership ends after the final stop write.
+        @Volatile private var localStop: (() -> Unit)? = null
+        internal val testingDevice get() = localStop != null
+
+        internal fun stopLocalDevice(): Boolean {
+            val stop = localStop ?: return false
+            stop()
+            return true
+        }
+
+        @MainThread
+        internal suspend fun borrowBluetooth(stop: () -> Unit): Boolean {
+            if (testingDevice || AppState.state.value.toyControl != ToyControl.IDLE) return false
+            val service = synchronized(SERVICE_LOCK) { activeService }
+            if (service == null) {
+                localStop = stop
+                return true
+            }
+            return service.lifecycleMutex.withLock {
+                service.initialized.await()
+                if (service.destroying || testingDevice) return@withLock false
+                service.dispatcher.beginSetup {
+                    service.ble.park()
+                    localStop = stop
+                }
+            }
+        }
+
+        @MainThread
+        internal fun returnBluetooth(stop: () -> Unit) {
+            if (localStop !== stop) return
+            localStop = null
+            val service = synchronized(SERVICE_LOCK) { activeService } ?: return
+            if (!service.destroying && service.relay != null) service.ble.start()
+        }
+
         const val ACTION_CUSTOM = "com.yingti.app.CUSTOM_PATTERN"
         private const val EXTRA_PATTERN = "pattern_json"
         const val ACTION_START = "com.yingti.app.START"

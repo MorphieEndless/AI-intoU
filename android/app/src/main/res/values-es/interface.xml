@@ -81,8 +81,6 @@
     <string name="ui_ai_open">"Abrir acceso IA"</string>
     <string name="ui_expired">"Vuelve a escribir la contraseña"</string>
     <string name="ui_mismatch">"Las versiones de app y servidor difieren"</string>
-    <string name="ui_switch_local">"Cambiar a control local"</string>
-    <string name="ui_switch_info">"Se detendrá la salida y se pausará el enlace hasta que vuelvas."</string>
     <string name="ui_backup">"Exportar e importar"</string>
     <string name="ui_export_error">"Error al exportar. Revisa espacio, versión y conexión."</string>
     <string name="ui_backup_done">"Copia cifrada guardada. Guarda la contraseña por separado."</string>
@@ -149,10 +147,8 @@
     <string name="ui_invalid_recipe">"Archivo de protocolo inválido"</string>
     <string name="ui_add">"Añadir dispositivo"</string>
     <string name="ui_stop">"Detener"</string>
-    <string name="ui_local_info">"Control manual. Comprueba el dispositivo y la trama de parada. Al salir se detiene."</string>
     <string name="ui_devices">"Dispositivos guardados"</string>
     <string name="ui_nearby">"Buscar dispositivos"</string>
-    <string name="ui_enable_debug">"Activa protocolos en las opciones de desarrollador para guardar dispositivos."</string>
     <string name="ui_device">"Dispositivo"</string>
     <string name="ui_device_name">"Nombre del dispositivo"</string>
     <string name="ui_connect">"Conectar"</string>
@@ -387,4 +383,22 @@
     <string name="ui_downloaded">"Paquete, versión y firma verificados %1$s(%2$s)"</string>
     <string name="ui_copy">"Copiar %1$s"</string>
     <string name="ui_save_failed">"Confirma la contraseña antes de exportar"</string>
+    <string name="setup_near">"Encuentra tu juguete"</string>
+    <string name="setup_find_hint">"Enciende el juguete y acércalo al teléfono. Elige solo tu dispositivo."</string>
+    <string name="setup_not_found">"¿No aparece? Comprueba el Bluetooth y desconecta el juguete de otros teléfonos o aplicaciones. Vuelve a buscar."</string>
+    <string name="setup_connect_hint">"Conecta el juguete para probarlo. El control por IA se pausa mientras esté conectado."</string>
+    <string name="setup_trial">"Prueba · %1$d / %2$d"</string>
+    <string name="setup_safety">"Pon el juguete en una mesa con el botón de apagado a mano. Toca abajo para probar el nivel mínimo durante un segundo."</string>
+    <string name="setup_vibrate">"Probar vibración suave"</string>
+    <string name="setup_suction">"Probar succión suave"</string>
+    <string name="setup_response">"¿El juguete reaccionó y luego se detuvo?"</string>
+    <string name="setup_yes">"Sí, añadir a Juguetes"</string>
+    <string name="setup_no">"Sin respuesta, probar otra opción"</string>
+    <string name="setup_stop_warning">"Si sigue funcionando, apágalo de inmediato con el botón del juguete."</string>
+    <string name="setup_unsupported">"No se encontró un control compatible. Revisa tu selección o prueba otro juguete."</string>
+    <string name="setup_retry">"Volver a probar"</string>
+    <string name="setup_busy">"Detén la reproducción del juguete principal antes de conectar."</string>
+    <string name="setup_limit">"Ya tienes 32 juguetes. Elimina uno para añadir otro."</string>
+    <string name="setup_advanced">"Opciones avanzadas"</string>
+    <string name="setup_simple">"Volver a la prueba guiada"</string>
 </resources>

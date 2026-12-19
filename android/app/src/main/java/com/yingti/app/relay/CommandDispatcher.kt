@@ -83,9 +83,21 @@ class CommandDispatcher(
 
     private data class PausedTimer(val channel: String, val mode: Int?, val remainingNanos: Long)
 
+    // Finish accepting any in-flight command before testing for idle and handing off BLE.
+    internal suspend fun beginSetup(acquire: () -> Unit) = commandMutex.withLock {
+        if (AppState.state.value.toyControl != ToyControl.IDLE ||
+            activeJob?.isActive == true || timedStop?.isActive == true) return@withLock false
+        acquire()
+        true
+    }
+
     suspend fun dispatch(command: JSONObject, source: OperationSource): JSONObject = commandMutex.withLock {
         val type = command.optString("type")
         val requestId = command.optString("request_id").takeIf { it.isNotBlank() }
+        if (RelayService.testingDevice) {
+            if (type == "stop" && RelayService.stopLocalDevice()) return ack(true, "Stop requested", requestId)
+            return ack(false, "Device setup in progress", requestId)
+        }
         if (type in setOf("command", "pattern", "custom_pattern", "stop", "raw")) {
             pausedTimer = null
             AppState.update { it.copy(pausedOutput = null) }

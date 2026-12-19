@@ -81,8 +81,6 @@
     <string name="ui_ai_open">"Open AI access"</string>
     <string name="ui_expired">"Re-enter password"</string>
     <string name="ui_mismatch">"App and server versions differ"</string>
-    <string name="ui_switch_local">"Switch to local control"</string>
-    <string name="ui_switch_info">"Output will stop and the relay will pause until you return."</string>
     <string name="ui_backup">"Export &amp; import data"</string>
     <string name="ui_export_error">"Export failed. Check storage, server version and connection."</string>
     <string name="ui_backup_done">"Encrypted backup saved. Keep the password separately."</string>
@@ -149,10 +147,8 @@
     <string name="ui_invalid_recipe">"Invalid protocol file"</string>
     <string name="ui_add">"Add device"</string>
     <string name="ui_stop">"Stop"</string>
-    <string name="ui_local_info">"Manual control only. Check the device and stop frame. Leaving stops playback."</string>
     <string name="ui_devices">"Saved devices"</string>
     <string name="ui_nearby">"Scan nearby devices"</string>
-    <string name="ui_enable_debug">"Enable protocol tools in Developer options to save devices."</string>
     <string name="ui_device">"Device"</string>
     <string name="ui_device_name">"Device name"</string>
     <string name="ui_connect">"Connect"</string>
@@ -387,4 +383,22 @@
     <string name="ui_downloaded">"Verified %1$spackage, version and signature (%2$s)"</string>
     <string name="ui_copy">"Copy %1$s"</string>
     <string name="ui_save_failed">"Confirm password before export"</string>
+    <string name="setup_near">"Find your toy"</string>
+    <string name="setup_find_hint">"Turn your toy on and place it near your phone. Only select your own device."</string>
+    <string name="setup_not_found">"Nothing here? Check Bluetooth and disconnect the toy from other phones or apps, then try again."</string>
+    <string name="setup_connect_hint">"Connect to try it. AI control is unavailable while connected."</string>
+    <string name="setup_trial">"Try it · %1$d / %2$d"</string>
+    <string name="setup_safety">"Put the toy on a table and keep the power button within reach. Tap below for one low-power test of about a second."</string>
+    <string name="setup_vibrate">"Try a gentle vibration"</string>
+    <string name="setup_suction">"Try gentle suction"</string>
+    <string name="setup_response">"Did the toy respond and then stop?"</string>
+    <string name="setup_yes">"Yes, add to Toys"</string>
+    <string name="setup_no">"No response, try another"</string>
+    <string name="setup_stop_warning">"If it is still running, switch it off immediately using the power button on the toy."</string>
+    <string name="setup_unsupported">"No compatible control found. Check your selection or try another toy."</string>
+    <string name="setup_retry">"Try again"</string>
+    <string name="setup_busy">"Stop playback on the main toy before connecting."</string>
+    <string name="setup_limit">"You have 32 saved toys. Remove one to add another."</string>
+    <string name="setup_advanced">"Advanced options"</string>
+    <string name="setup_simple">"Back to guided test"</string>
 </resources>

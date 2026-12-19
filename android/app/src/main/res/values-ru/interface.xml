@@ -81,8 +81,6 @@
     <string name="ui_ai_open">"Настроить ИИ"</string>
     <string name="ui_expired">"Введите пароль снова"</string>
     <string name="ui_mismatch">"Версии приложения и сервера различаются"</string>
-    <string name="ui_switch_local">"Локальное управление"</string>
-    <string name="ui_switch_info">"Вывод прекратится, ретранслятор возобновит работу при возврате."</string>
     <string name="ui_backup">"Перенос данных"</string>
     <string name="ui_export_error">"Ошибка экспорта. Проверьте память, версию и подключение."</string>
     <string name="ui_backup_done">"Копия зашифрована. Храните пароль отдельно."</string>
@@ -149,10 +147,8 @@
     <string name="ui_invalid_recipe">"Неверный файл протокола"</string>
     <string name="ui_add">"Добавить"</string>
     <string name="ui_stop">"Стоп"</string>
-    <string name="ui_local_info">"Ручной режим. Проверьте устройство и кадр остановки. Выход остановит воспроизведение."</string>
     <string name="ui_devices">"Сохранённые устройства"</string>
     <string name="ui_nearby">"Найти устройства"</string>
-    <string name="ui_enable_debug">"Включите отладку протокола в настройках разработчика."</string>
     <string name="ui_device">"Устройство"</string>
     <string name="ui_device_name">"Имя устройства"</string>
     <string name="ui_connect">"Подключить"</string>
@@ -387,4 +383,22 @@
     <string name="ui_downloaded">"Проверены пакет, версия и подпись %1$s(%2$s)"</string>
     <string name="ui_copy">"Копировать %1$s"</string>
     <string name="ui_save_failed">"Подтвердите пароль перед экспортом"</string>
+    <string name="setup_near">"Найдите игрушку"</string>
+    <string name="setup_find_hint">"Включите игрушку и положите её рядом с телефоном. Выбирайте только своё устройство."</string>
+    <string name="setup_not_found">"Ничего нет? Проверьте Bluetooth и отключите игрушку от других телефонов и приложений. Повторите поиск."</string>
+    <string name="setup_connect_hint">"Подключите игрушку для проверки. На время подключения управление через ИИ недоступно."</string>
+    <string name="setup_trial">"Проверка · %1$d / %2$d"</string>
+    <string name="setup_safety">"Положите игрушку на стол так, чтобы её можно было выключить. Нажмите для проверки на минимуме около секунды."</string>
+    <string name="setup_vibrate">"Слабая вибрация"</string>
+    <string name="setup_suction">"Слабое всасывание"</string>
+    <string name="setup_response">"Игрушка отреагировала и остановилась?"</string>
+    <string name="setup_yes">"Да, добавить в игрушки"</string>
+    <string name="setup_no">"Нет реакции, другой способ"</string>
+    <string name="setup_stop_warning">"Если игрушка продолжает работать, немедленно выключите её кнопкой питания."</string>
+    <string name="setup_unsupported">"Подходящий способ управления не найден. Проверьте выбор или попробуйте другую игрушку."</string>
+    <string name="setup_retry">"Повторить"</string>
+    <string name="setup_busy">"Остановите воспроизведение на основной игрушке перед подключением."</string>
+    <string name="setup_limit">"Сохранено 32 игрушки. Удалите одну перед добавлением новой."</string>
+    <string name="setup_advanced">"Расширенные настройки"</string>
+    <string name="setup_simple">"К пошаговой проверке"</string>
 </resources>

@@ -81,8 +81,6 @@
     <string name="ui_ai_open">"打开 AI 接入"</string>
     <string name="ui_expired">"请重新输入密码"</string>
     <string name="ui_mismatch">"客户端与服务端版本不匹配"</string>
-    <string name="ui_switch_local">"切换到本机控制"</string>
-    <string name="ui_switch_info">"将停止当前输出并暂停中继，返回后重新连接。"</string>
     <string name="ui_backup">"数据导出与导入"</string>
     <string name="ui_export_error">"导出失败，请检查存储空间、服务器版本和连接"</string>
     <string name="ui_backup_done">"已保存加密备份，请单独保管密码"</string>
@@ -149,10 +147,8 @@
     <string name="ui_invalid_recipe">"协议文件格式错误"</string>
     <string name="ui_add">"添加设备"</string>
     <string name="ui_stop">"停止"</string>
-    <string name="ui_local_info">"仅限本机手动控制。请先确认设备与停止帧，离开页面会停止播放。"</string>
     <string name="ui_devices">"已保存的设备"</string>
     <string name="ui_nearby">"扫描附近设备"</string>
-    <string name="ui_enable_debug">"请先在开发者选项中启用协议调试并保存设备。"</string>
     <string name="ui_device">"设备"</string>
     <string name="ui_device_name">"设备名称"</string>
     <string name="ui_connect">"连接"</string>
@@ -387,4 +383,22 @@
     <string name="ui_downloaded">"下载完成，已通过%1$s包名、版本与签名校验（来源：%2$s）"</string>
     <string name="ui_copy">"复制 %1$s"</string>
     <string name="ui_save_failed">"导出前请再次输入密码"</string>
+    <string name="setup_near">"找到你的玩具"</string>
+    <string name="setup_find_hint">"打开玩具电源，放在手机旁。请只选择你自己的设备。"</string>
+    <string name="setup_not_found">"没有找到？确认蓝牙已打开，并断开玩具与其他手机或应用的连接后重试。"</string>
+    <string name="setup_connect_hint">"连接后才可以试用。连接期间，AI 暂时不能控制玩具。"</string>
+    <string name="setup_trial">"试一试 · %1$d / %2$d"</string>
+    <string name="setup_safety">"请先把玩具放在桌上，确认能随时关机。点下方按钮，试一次约 1 秒的最低档。"</string>
+    <string name="setup_vibrate">"轻震一下"</string>
+    <string name="setup_suction">"轻吸一下"</string>
+    <string name="setup_response">"玩具有反应，随后停下来了吗？"</string>
+    <string name="setup_yes">"有，添加到玩具"</string>
+    <string name="setup_no">"没反应，试下一种"</string>
+    <string name="setup_stop_warning">"如果还在运行，请立即用玩具上的电源键关机。"</string>
+    <string name="setup_unsupported">"暂时没找到合适的控制方式。请确认选对了玩具，或换一台试试。"</string>
+    <string name="setup_retry">"重新试用"</string>
+    <string name="setup_busy">"主设备正在使用中，请先停止播放再连接。"</string>
+    <string name="setup_limit">"已保存 32 台玩具。请先移除一台再添加。"</string>
+    <string name="setup_advanced">"高级选项"</string>
+    <string name="setup_simple">"返回引导试用"</string>
 </resources>

@@ -81,8 +81,6 @@
     <string name="ui_ai_open">"فتح إعدادات الربط"</string>
     <string name="ui_expired">"أعد إدخال كلمة المرور"</string>
     <string name="ui_mismatch">"إصدار التطبيق والخادم مختلفان"</string>
-    <string name="ui_switch_local">"التبديل للتحكم المحلي"</string>
-    <string name="ui_switch_info">"سيتوقف التشغيل والاتصال الوسيط حتى تعود."</string>
     <string name="ui_backup">"تصدير البيانات واستيرادها"</string>
     <string name="ui_export_error">"فشل التصدير. تحقق من المساحة والإصدار والاتصال."</string>
     <string name="ui_backup_done">"حُفظت النسخة المشفرة. احفظ كلمة المرور بشكل منفصل."</string>
@@ -149,10 +147,8 @@
     <string name="ui_invalid_recipe">"ملف بروتوكول غير صالح"</string>
     <string name="ui_add">"إضافة جهاز"</string>
     <string name="ui_stop">"إيقاف"</string>
-    <string name="ui_local_info">"تحكم يدوي فقط. تحقق من الجهاز وإطار الإيقاف. تتوقف الإعادة عند الخروج."</string>
     <string name="ui_devices">"الأجهزة المحفوظة"</string>
     <string name="ui_nearby">"البحث عن أجهزة قريبة"</string>
-    <string name="ui_enable_debug">"فعّل أدوات البروتوكول في خيارات المطور لحفظ الأجهزة."</string>
     <string name="ui_device">"الجهاز"</string>
     <string name="ui_device_name">"اسم الجهاز"</string>
     <string name="ui_connect">"اتصال"</string>
@@ -387,4 +383,22 @@
     <string name="ui_downloaded">"تم التحقق من الحزمة والإصدار والتوقيع %1$s(%2$s)"</string>
     <string name="ui_copy">"نسخ %1$s"</string>
     <string name="ui_save_failed">"أكد كلمة المرور قبل التصدير"</string>
+    <string name="setup_near">"العثور على لعبتك"</string>
+    <string name="setup_find_hint">"شغّل اللعبة وضعها بجانب الهاتف. اختر جهازك فقط."</string>
+    <string name="setup_not_found">"لم يظهر الجهاز؟ تحقق من البلوتوث وافصل اللعبة عن الهواتف والتطبيقات الأخرى ثم أعد المحاولة."</string>
+    <string name="setup_connect_hint">"اتصل باللعبة لتجربتها. يتوقف تحكم الذكاء الاصطناعي مؤقتًا أثناء الاتصال."</string>
+    <string name="setup_trial">"تجربة · %1$d / %2$d"</string>
+    <string name="setup_safety">"ضع اللعبة على طاولة وأبقِ زر الإطفاء في متناولك. اضغط أدناه للتجربة بأقل شدة لنحو ثانية واحدة."</string>
+    <string name="setup_vibrate">"تجربة اهتزاز خفيف"</string>
+    <string name="setup_suction">"تجربة شفط خفيف"</string>
+    <string name="setup_response">"هل استجابت اللعبة ثم توقفت؟"</string>
+    <string name="setup_yes">"نعم، أضف إلى الألعاب"</string>
+    <string name="setup_no">"لم تستجب، تجربة أخرى"</string>
+    <string name="setup_stop_warning">"إذا استمرت اللعبة في العمل، فأطفئها فورًا بزر التشغيل."</string>
+    <string name="setup_unsupported">"لم نعثر على طريقة تحكم مناسبة. تأكد من اختيار اللعبة الصحيحة أو جرّب لعبة أخرى."</string>
+    <string name="setup_retry">"إعادة التجربة"</string>
+    <string name="setup_busy">"أوقف تشغيل اللعبة الرئيسية قبل الاتصال."</string>
+    <string name="setup_limit">"لديك ٣٢ لعبة محفوظة. احذف إحداها لإضافة أخرى."</string>
+    <string name="setup_advanced">"خيارات متقدمة"</string>
+    <string name="setup_simple">"العودة للتجربة الموجّهة"</string>
 </resources>

@@ -113,18 +113,7 @@ class MainActivity : ComponentActivity() {
                 val serviceRunning = bridge.serviceRunning
                 var lab by remember { mutableStateOf<String?>(null) }
                 var profiles by remember { mutableStateOf(DeviceProfile.load(context)) }
-                var requestLab by remember { mutableStateOf<String?>(null) }
-                fun openLab(address: String) {
-                    if (serviceRunning) requestLab = address else lab = address
-                }
-                requestLab?.let { address ->
-                    ConfirmDialog(getString(R.string.ui_switch_local), getString(R.string.ui_switch_info), getString(R.string.ui_continue_action),
-                        onConfirm = {
-                            lab = address
-                            RelayService.send(context, RelayService.ACTION_SHUTDOWN)
-                        },
-                        onDismiss = { requestLab = null })
-                }
+                var showProtocolTools by remember { mutableStateOf(false) }
                 var connectionConfig by remember { mutableStateOf(app.tokenStore.currentConfig()) }
                 var savedPassword by remember { mutableStateOf(app.tokenStore.savedPassword) }
                 var configured by remember { mutableStateOf(app.tokenStore.isConfigured) }
@@ -166,7 +155,7 @@ class MainActivity : ComponentActivity() {
 
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
-                ) { if (lab == null) RelayService.send(context, RelayService.ACTION_START) }
+                ) { RelayService.send(context, RelayService.ACTION_START) }
 
                 fun requestPermissionsAndStart() {
                     val permissions = buildList {
@@ -244,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 LaunchedEffect(configured) {
-                    if (configured && lab == null) {
+                    if (configured) {
                         requestPermissionsAndStart()
                         requestBatteryOptimizationExemption(context)
                     }
@@ -257,9 +246,8 @@ class MainActivity : ComponentActivity() {
                     } else app.patternLibrary.clear()
                 }
 
-                LifecycleResumeEffect(serviceRunning, configured, overlayEnabled, lab) {
+                LifecycleResumeEffect(serviceRunning, configured, overlayEnabled) {
                     fun syncOverlay() {
-                        if (lab != null) return
                         val permitted = android.provider.Settings.canDrawOverlays(context)
                         overlayPermitted = permitted
                         if (serviceRunning || (configured && overlayEnabled && permitted)) {
@@ -300,12 +288,11 @@ class MainActivity : ComponentActivity() {
 
                 val currentLab = lab
                 if (currentLab != null) {
-                    DeviceLab(currentLab, profiles, !serviceRunning, devMode, onChange = {
+                    DeviceLab(currentLab, profiles, showProtocolTools && devMode, bridge.toyControl != ToyControl.IDLE, onChange = {
                         profiles = it
                         DeviceProfile.store(context, it)
-                    }, onExit = {
-                        lab = null
-                        if (configured) RelayService.send(context, RelayService.ACTION_START)
+                    }, onExit = { lab = null }, onStopMain = {
+                        RelayService.send(context, RelayService.ACTION_STOP_ALL)
                     })
                 } else Box(Modifier.fillMaxSize()) {
                     AppNavigation(screen, { screen = it }) {
@@ -325,7 +312,7 @@ class MainActivity : ComponentActivity() {
                                         RelayService.send(context, RelayService.ACTION_SUCTION, intensity, mode)
                                     },
                                     savedDevices = profiles.filter { it.pinned }.map { it.address to it.name },
-                                    onSelectDevice = ::openLab,
+                                    onSelectDevice = { showProtocolTools = false; lab = it },
                                     onSettings = {
                                         connectionStatus = null
                                         connectionError = null
@@ -384,7 +371,7 @@ class MainActivity : ComponentActivity() {
                                     { RelayService.sendRaw(context, it) }, ::logout,
                                     showAdmin = configured && isAdmin && connectionConfig.authMode == AuthMode.ACCOUNT,
                                     onAdmin = { screen = AppScreen.ADMIN },
-                                    onLab = { openLab("") },
+                                    onLab = { showProtocolTools = true; lab = "" },
                                 ) {
                                     val history by app.history.state.collectAsStateWithLifecycle()
                                     ConnectionSettingsScreen(

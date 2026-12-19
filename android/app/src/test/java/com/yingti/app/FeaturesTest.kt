@@ -9,6 +9,21 @@ import org.junit.Test
 import java.time.LocalDate
 
 class FeaturesTest {
+    @Test fun guidedSetupOnlyUsesMatchedServiceAndWritePairsAtLowPower() {
+        val endpoint = Endpoint(java.util.UUID.fromString(SvakomProtocol.SERVICE_UUID),
+            java.util.UUID.fromString(SvakomProtocol.WRITE_UUID))
+        val choices = DeviceTrial.choices(listOf(endpoint, endpoint))
+        assertEquals(3, choices.size)
+        assertArrayEquals(SvakomProtocol.vibrate(1), bytes(choices[0].set.frames.single().hex))
+        assertArrayEquals(SvakomProtocol.suction(1), bytes(choices[1].set.frames.single().hex))
+        assertEquals("Vibrate:1;", String(bytes(choices[2].set.frames.single().hex)))
+        assertTrue(choices.all { it.set.interval <= 1000 })
+        assertTrue(DeviceTrial.choices(listOf(endpoint.copy(characteristic = endpoint.service))).isEmpty())
+        val other = Endpoint(java.util.UUID.fromString("57300001-0023-4bd4-bbd5-a6920e4c5653"),
+            java.util.UUID.fromString("57300002-0023-4bd4-bbd5-a6920e4c5653"))
+        assertEquals(choices[2].set, DeviceTrial.choices(listOf(other)).single().set)
+    }
+
     @Test fun importedFramesAreBoundedAndNeedStop() {
         val recipe = FrameSet("demo", "00", 500, listOf(Frame("low", "01 FF")))
         assertEquals(recipe, FrameSet.parse(recipe.json().toString()))
