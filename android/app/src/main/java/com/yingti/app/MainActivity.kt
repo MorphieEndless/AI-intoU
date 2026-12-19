@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yingti.app.ble.DeviceProfile
 import com.yingti.app.auth.AccountSession
 import com.yingti.app.auth.ApiClient
 import com.yingti.app.auth.AuthMode
@@ -71,6 +72,9 @@ enum class AppScreen {
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) = super.attachBaseContext(Language.localized(newBase))
+
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as YingtiApp
@@ -87,7 +91,14 @@ class MainActivity : ComponentActivity() {
                 return@setContent
             }
             val context = LocalContext.current
-            var darkTheme by remember { mutableStateOf(UiPrefs.darkTheme(context)) }
+            var followDark by remember { mutableStateOf(UiPrefs.darkSystem(context)) }
+            var manualDark by remember { mutableStateOf(UiPrefs.darkTheme(context)) }
+            val darkTheme = if (followDark) androidx.compose.foundation.isSystemInDarkTheme() else manualDark
+            fun setDark(enabled: Boolean) {
+                followDark = false
+                manualDark = enabled
+                UiPrefs.setDarkTheme(context, enabled)
+            }
             var paletteKey by remember { mutableStateOf(UiPrefs.paletteKey(context)) }
             var experiments by remember { mutableStateOf(UiPrefs.experiments(context)) }
             var devMode by remember { mutableStateOf(UiPrefs.devMode(context)) }
@@ -100,6 +111,9 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 val bridge by AppState.state.collectAsStateWithLifecycle()
                 val serviceRunning = bridge.serviceRunning
+                var lab by remember { mutableStateOf<String?>(null) }
+                var profiles by remember { mutableStateOf(DeviceProfile.load(context)) }
+                var showProtocolTools by remember { mutableStateOf(false) }
                 var connectionConfig by remember { mutableStateOf(app.tokenStore.currentConfig()) }
                 var savedPassword by remember { mutableStateOf(app.tokenStore.savedPassword) }
                 var configured by remember { mutableStateOf(app.tokenStore.isConfigured) }
@@ -119,7 +133,25 @@ class MainActivity : ComponentActivity() {
                 var overlayPromptDismissed by remember { mutableStateOf(UiPrefs.overlayPromptDismissed(context)) }
                 val toyConnected = bridge.bleStatus == "已连接"
                 val accountSession = remember { AccountSession(app.apiClient, app.tokenStore) }
-                val deviceLabel = remember { ApiClient.deviceLabel(Build.MODEL) }
+                val deviceLabel = remember {
+                    val prefs = context.getSharedPreferences("installation", 0)
+                    val id = prefs.getString("id", null) ?: java.util.UUID.randomUUID().toString().take(12)
+                        .also { prefs.edit().putString("id", it).apply() }
+                    ApiClient.deviceLabel(Build.MODEL).take(48) + " · " + id
+                }
+                var mismatch by remember(connectionConfig) { mutableStateOf<String?>(null) }
+                LaunchedEffect(configured, connectionConfig) {
+                    if (configured) runCatching { app.apiClient.serverVersion(connectionConfig.normalizedBaseUrl) }
+                        .onSuccess { version -> if (version != BuildConfig.VERSION_NAME) mismatch = version }
+                }
+                if (configured) mismatch?.let { version ->
+                    AlertDialog(onDismissRequest = { mismatch = null },
+                        title = { androidx.compose.material3.Text(getString(R.string.ui_mismatch)) },
+                        text = { androidx.compose.material3.Text("App ${BuildConfig.VERSION_NAME} · Server ${version.ifBlank { "?" }}") },
+                        confirmButton = { androidx.compose.material3.TextButton({ mismatch = null }) {
+                            androidx.compose.material3.Text(getString(R.string.ui_ok))
+                        } })
+                }
 
                 val permissionLauncher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
@@ -254,7 +286,15 @@ class MainActivity : ComponentActivity() {
                     screen = AppScreen.SETTINGS
                 }
 
-                Box(Modifier.fillMaxSize()) {
+                val currentLab = lab
+                if (currentLab != null) {
+                    DeviceLab(currentLab, profiles, showProtocolTools && devMode, bridge.toyControl != ToyControl.IDLE, onChange = {
+                        profiles = it
+                        DeviceProfile.store(context, it)
+                    }, onExit = { lab = null }, onStopMain = {
+                        RelayService.send(context, RelayService.ACTION_STOP_ALL)
+                    })
+                } else Box(Modifier.fillMaxSize()) {
                     AppNavigation(screen, { screen = it }) {
                         when (screen) {
                             AppScreen.DASHBOARD -> {
@@ -263,10 +303,7 @@ class MainActivity : ComponentActivity() {
                                     server = dashboardServer(connectionConfig, configured),
                                     darkTheme = darkTheme,
                                     devMode = false,
-                                    onToggleTheme = {
-                                        darkTheme = !darkTheme
-                                        UiPrefs.setDarkTheme(context, darkTheme)
-                                    },
+                                    onToggleTheme = { setDark(!darkTheme) },
                                     onScan = { RelayService.send(context, RelayService.ACTION_SCAN) },
                                     onVibrate = { RelayService.send(context, RelayService.ACTION_VIBRATE, it) },
                                     onStop = { RelayService.send(context, RelayService.ACTION_TOGGLE_PAUSE) },
@@ -274,6 +311,8 @@ class MainActivity : ComponentActivity() {
                                     onSuction = { intensity, mode ->
                                         RelayService.send(context, RelayService.ACTION_SUCTION, intensity, mode)
                                     },
+                                    savedDevices = profiles.filter { it.pinned }.map { it.address to it.name },
+                                    onSelectDevice = { showProtocolTools = false; lab = it },
                                     onSettings = {
                                         connectionStatus = null
                                         connectionError = null
@@ -321,6 +360,7 @@ class MainActivity : ComponentActivity() {
                                 val history by app.history.state.collectAsStateWithLifecycle()
                                 ActivityScreen(
                                     history,
+                                    stats = app.patternStats.state.collectAsStateWithLifecycle().value,
                                     onClearEvents = app.history::clearEvents,
                                 )
                             }
@@ -331,6 +371,7 @@ class MainActivity : ComponentActivity() {
                                     { RelayService.sendRaw(context, it) }, ::logout,
                                     showAdmin = configured && isAdmin && connectionConfig.authMode == AuthMode.ACCOUNT,
                                     onAdmin = { screen = AppScreen.ADMIN },
+                                    onLab = { showProtocolTools = true; lab = "" },
                                 ) {
                                     val history by app.history.state.collectAsStateWithLifecycle()
                                     ConnectionSettingsScreen(
@@ -344,9 +385,17 @@ class MainActivity : ComponentActivity() {
                                         darkTheme = darkTheme,
                                         paletteKey = paletteKey,
                                         devMode = devMode,
-                                        onDarkThemeChange = {
-                                            darkTheme = it
-                                            UiPrefs.setDarkTheme(context, it)
+                                        onDarkThemeChange = ::setDark,
+                                        darkSystem = followDark,
+                                        onDarkSystemChange = {
+                                            if (!it) setDark(darkTheme) else {
+                                                followDark = true
+                                                UiPrefs.setDarkSystem(context, true)
+                                            }
+                                        },
+                                        onRecover = { draft, code, newPassword ->
+                                            app.apiClient.recover(draft, code, newPassword)
+                                            saveAndStart(draft, newPassword, false)
                                         },
                                         onPaletteChange = {
                                             paletteKey = it
@@ -456,20 +505,20 @@ class MainActivity : ComponentActivity() {
                                 overlayPromptDismissed = true
                                 UiPrefs.setOverlayPromptDismissed(context, true)
                             },
-                            title = { androidx.compose.material3.Text("开启后台悬浮球") },
-                            text = { androidx.compose.material3.Text("授予“显示在其他应用上层”权限后，就算把樱趣切到后台，红色悬浮球也会持续留在屏幕上供你随时暂停 / 继续。") },
+                            title = { androidx.compose.material3.Text(getString(R.string.ui_overlay_title)) },
+                            text = { androidx.compose.material3.Text(getString(R.string.ui_overlay_info)) },
                             confirmButton = {
                                 androidx.compose.material3.TextButton(onClick = {
                                     overlayPromptDismissed = true
                                     UiPrefs.setOverlayPromptDismissed(context, true)
                                     requestOverlayPermission()
-                                }) { androidx.compose.material3.Text("去开启") }
+                                }) { androidx.compose.material3.Text(getString(R.string.ui_enable_now)) }
                             },
                             dismissButton = {
                                 androidx.compose.material3.TextButton(onClick = {
                                     overlayPromptDismissed = true
                                     UiPrefs.setOverlayPromptDismissed(context, true)
-                                }) { androidx.compose.material3.Text("暂不") }
+                                }) { androidx.compose.material3.Text(getString(R.string.ui_later)) }
                             },
                         )
                     }
@@ -551,8 +600,8 @@ private fun InAppFloatingBall(
                     ToyControl.IDLE -> Icons.Filled.Stop
                 },
                 contentDescription = when (control) {
-                    ToyControl.RUNNING -> "暂停全部输出"
-                    ToyControl.PAUSED -> "继续播放"
+                    ToyControl.RUNNING -> context.getString(R.string.ui_pause_all)
+                    ToyControl.PAUSED -> context.getString(R.string.ui_resume)
                     ToyControl.IDLE -> "STOP ALL"
                 },
                 tint = Color.White,

@@ -165,8 +165,11 @@ async def post_user_password(user_id: str, request: Request):
 
     def _reset():
         with session_scope() as s:
-            if s.get(User, user_id) is None:
+            target = s.get(User, user_id)
+            if target is None:
                 raise LookupError
+            if target.is_admin:
+                raise IdentityError("管理员请使用验证器恢复密码")
             set_password(s, req.password, user_id=user_id)
 
     try:

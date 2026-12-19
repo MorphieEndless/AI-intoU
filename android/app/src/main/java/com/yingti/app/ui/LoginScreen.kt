@@ -1,5 +1,6 @@
 package com.yingti.app.ui
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ fun LoginScreen(
     error: String?,
     onLogin: (String, String, String) -> Unit,
 ) {
+    val strings = LocalContext.current
     var username by remember(initialUsername) { mutableStateOf(initialUsername) }
     var password by remember { mutableStateOf("") }
     var server by remember(initialServer) { mutableStateOf(initialServer) }
@@ -38,19 +40,19 @@ fun LoginScreen(
             Spacer(Modifier.height(32.dp))
             OutlinedTextField(
                 value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text("用户名") }, leadingIcon = { Icon(Icons.Outlined.Person, null) }, singleLine = true,
+                label = { Text(strings.getString(R.string.ui_username)) }, leadingIcon = { Icon(Icons.Outlined.Person, null) }, singleLine = true,
             )
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text("密码") }, leadingIcon = { Icon(Icons.Outlined.Lock, null) }, singleLine = true,
+                label = { Text(strings.getString(R.string.ui_password)) }, leadingIcon = { Icon(Icons.Outlined.Lock, null) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = server, onValueChange = { server = it }, modifier = Modifier.fillMaxWidth(),
-                label = { Text("服务器地址") }, singleLine = true,
+                label = { Text(strings.getString(R.string.ui_server)) }, singleLine = true,
             )
             error?.let {
                 Spacer(Modifier.height(12.dp))

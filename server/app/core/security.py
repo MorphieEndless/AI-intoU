@@ -64,6 +64,7 @@ class Principal:
     token_id: str | None = None
     label: str = ""  # token name, or username for sessions — logs only
     username: str = ""
+    session_version: int = 0
 
     @property
     def is_session(self) -> bool:
@@ -143,6 +144,7 @@ def issue_session_token(
     user_id: str,
     username: str,
     *,
+    session_version: int = 0,
     ttl_hours: int | None = None,
     now: datetime | None = None,
 ) -> str:
@@ -151,6 +153,7 @@ def issue_session_token(
     ttl = settings.SESSION_TOKEN_TTL_HOURS if ttl_hours is None else ttl_hours
     payload = {
         "sub": user_id,
+        "sv": session_version,
         "username": username,
         "typ": SESSION_TOKEN_TYPE,
         "scopes": list(SCOPES),
@@ -181,6 +184,7 @@ def verify_session_token(token: str | None) -> Principal | None:
         kind=None,
         scopes=scopes,
         via="session",
+        session_version=payload.get("sv", 0),
         label=str(payload.get("username") or ""),
         username=str(payload.get("username") or ""),
     )
@@ -267,14 +271,14 @@ def resolve_credential(
     # A disabled or deleted account must lose its sessions immediately, not
     # when the JWT happens to expire.
     if session is not None:
-        return principal if _account_is_active(session, principal.user_id) else None
+        return principal if _account_is_active(session, principal) else None
     with session_scope() as own_session:
-        return principal if _account_is_active(own_session, principal.user_id) else None
+        return principal if _account_is_active(own_session, principal) else None
 
 
-def _account_is_active(session, user_id: str) -> bool:
-    owner = session.get(User, user_id)
-    return owner is not None and bool(owner.is_active)
+def _account_is_active(session, principal: Principal) -> bool:
+    owner = session.get(User, principal.user_id)
+    return bool(owner and owner.is_active and owner.session_version == principal.session_version)
 
 
 def describe_credential(credential: str | None) -> str:

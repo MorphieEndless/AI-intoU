@@ -97,3 +97,39 @@ class PreferenceView(BaseModel):
 class DeleteResult(BaseModel):
     deleted: str
     undo_seconds: int = 6
+
+
+class PortableStep(PatternStep):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class PortablePattern(StoredPattern):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
+    steps: list[PortableStep] = Field(min_length=1, max_length=MAX_STEPS)
+    id: str = Field(pattern=r"^(builtin-wave|[0-9a-f]{12})$")
+    name: str = Field(min_length=1, max_length=64)
+    description: str = Field(default="", max_length=120)
+    device: str = Field(default="yingti", min_length=1, max_length=80)
+
+
+class LibraryArchive(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: Literal[1]
+    patterns: list[PortablePattern] = Field(max_length=1000)
+
+    @model_validator(mode="after")
+    def unique(self):
+        names, ids = set(), set()
+        for p in self.patterns:
+            key = p.name.strip().lower()
+            if not key or key in names or p.id in ids:
+                raise ValueError("Duplicate or blank waveform")
+            if (p.id == BUILTIN_ID) != p.builtin or (key == BUILTIN_NAME.lower()) != p.builtin:
+                raise ValueError("Reserved waveform")
+            names.add(key)
+            ids.add(p.id)
+        return self
+
+
+class ImportResult(BaseModel):
+    added: int

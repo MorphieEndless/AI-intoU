@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.yingti.app.AppState
+import com.yingti.app.relay.RelayService
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -73,12 +74,12 @@ class BleController(private val context: Context, private val scope: CoroutineSc
 
     @SuppressLint("MissingPermission")
     override fun scan() {
-        if (!shouldRun) return
+        if (!shouldRun || RelayService.testingDevice) return
         if (!hasBlePermissions()) {
             AppState.update { it.copy(bleStatus = "缺少蓝牙权限", error = "请授予附近设备权限") }
             return
         }
-        if (!adapter.isEnabled) {
+        if (!runCatching { adapter.isEnabled }.getOrDefault(false)) {
             AppState.update { it.copy(bleStatus = "蓝牙未开启") }
             return
         }
@@ -90,6 +91,7 @@ class BleController(private val context: Context, private val scope: CoroutineSc
         AppState.update { it.copy(bleStatus = "正在扫描…", error = null) }
         val callback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
+                if (scannerCallback !== this || RelayService.testingDevice) return
                 val name = runCatching { result.device.name }.getOrNull()
                     ?: result.scanRecord?.deviceName
                     ?: return
@@ -100,13 +102,18 @@ class BleController(private val context: Context, private val scope: CoroutineSc
             }
 
             override fun onScanFailed(errorCode: Int) {
+                if (scannerCallback !== this) return
                 stopScan()
                 AppState.update { it.copy(bleStatus = "扫描失败 $errorCode") }
                 scheduleScan(1_000)
             }
         }
         scannerCallback = callback
-        adapter.bluetoothLeScanner?.startScan(callback)
+        if (!runCatching { adapter.bluetoothLeScanner?.startScan(callback) != null }.getOrDefault(false)) {
+            stopScan()
+            AppState.update { it.copy(bleStatus = "扫描失败") }
+            return
+        }
         scanTimeoutJob = scope.launch {
             delay(10_000)
             if (scannerCallback === callback) {
@@ -121,7 +128,7 @@ class BleController(private val context: Context, private val scope: CoroutineSc
 
     @SuppressLint("MissingPermission")
     private fun connect(device: BluetoothDevice, name: String) {
-        if (!shouldRun) return
+        if (!shouldRun || RelayService.testingDevice) return
         val generation = ++connectionGeneration
         val oldGatt = gatt
         gatt = null
@@ -133,7 +140,7 @@ class BleController(private val context: Context, private val scope: CoroutineSc
             device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
         } else device.connectGatt(context, false, callback)
         gatt = newGatt
-        if (generation != connectionGeneration) runCatching { newGatt.close() }
+        if (generation != connectionGeneration || !shouldRun) runCatching { newGatt.close() }
     }
 
     private fun isCurrent(g: BluetoothGatt): Boolean = gatt === g
@@ -304,6 +311,24 @@ class BleController(private val context: Context, private val scope: CoroutineSc
         }
     }
 
+    /** Called while the service still owns its Android Context, before async BLE cleanup. */
+    fun detachReceiver() {
+        runCatching { context.unregisterReceiver(bluetoothStateReceiver) }
+    }
+
+    fun park() {
+        shouldRun = false
+        keepAliveJob?.cancel()
+        keepAliveJob = null
+        currentVibrateLevel = 0
+        currentSuctionLevel = 0
+        reconnectJob?.cancel()
+        reconnectJob = null
+        stopScan()
+        invalidateConnection()
+        AppState.update { it.copy(bleStatus = "未连接") }
+    }
+
     @SuppressLint("MissingPermission")
     fun close() {
         shouldRun = false
@@ -312,7 +337,6 @@ class BleController(private val context: Context, private val scope: CoroutineSc
         keepAliveJob?.cancel()
         keepAliveJob = null
         stopScan()
-        context.unregisterReceiver(bluetoothStateReceiver)
         val oldGatt = gatt
         gatt = null
         writeCharacteristic = null

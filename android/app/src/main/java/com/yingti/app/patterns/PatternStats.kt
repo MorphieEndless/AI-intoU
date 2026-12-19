@@ -93,13 +93,21 @@ class PatternStatsStore(
         persist()
     }
 
-    private fun persist() {
-        val stream = try { atomic.startWrite() } catch (_: Exception) { return }
+    @Synchronized
+    fun restore(stats: PatternStats) {
+        check(persist(stats))
+        mutable.value = stats
+    }
+
+    private fun persist(stats: PatternStats = mutable.value): Boolean {
+        val stream = try { atomic.startWrite() } catch (_: Exception) { return false }
         try {
-            stream.write(PatternStatsCodec.encode(mutable.value).toByteArray(Charsets.UTF_8))
+            stream.write(PatternStatsCodec.encode(stats).toByteArray(Charsets.UTF_8))
             atomic.finishWrite(stream)
+            return true
         } catch (_: Exception) {
             atomic.failWrite(stream)
+            return false
         }
     }
 }

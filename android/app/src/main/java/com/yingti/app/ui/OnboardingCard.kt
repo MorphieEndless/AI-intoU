@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -34,12 +36,12 @@ object Onboarding {
     fun nextReplay(index: Int): Int? = (index + 1).takeIf { it < STEP_COUNT }
 }
 
-private data class StepText(val step: OnboardingStep, val title: String, val detail: String)
+private data class StepText(val step: OnboardingStep, val title: Int, val detail: Int)
 
 private val STEPS = listOf(
-    StepText(OnboardingStep.ACCOUNT, "连接服务器", "填写服务器地址，用邀请码注册新账号，或用已有账号登入。"),
-    StepText(OnboardingStep.TOY, "连上玩具", "授予蓝牙权限，回到「玩具」页扫描并连接设备。"),
-    StepText(OnboardingStep.AI, "接入 AI", "在「AI 接入」里生成 token，把配置粘贴进 RikkaHub 等客户端。"),
+    StepText(OnboardingStep.ACCOUNT, R.string.ui_step_one, R.string.ui_step_one_hint),
+    StepText(OnboardingStep.TOY, R.string.ui_step_two, R.string.ui_step_two_hint),
+    StepText(OnboardingStep.AI, R.string.ui_step_three, R.string.ui_step_three_hint),
 )
 
 @Composable
@@ -52,6 +54,7 @@ fun OnboardingCard(
     replayIndex: Int? = null,
     onReplayNext: () -> Unit = {},
 ) {
+    val strings = LocalContext.current
     // 重放模式只按 replayIndex 逐步点亮，完全忽略真实完成进度。
     val currentIndex = replayIndex
         ?: STEPS.indexOfFirst { it.step == step }.let { if (it < 0) STEPS.size else it }
@@ -62,12 +65,12 @@ fun OnboardingCard(
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (replayIndex != null) "新手引导" else "三步开始使用",
+                    if (replayIndex != null) strings.getString(R.string.ui_guide) else strings.getString(R.string.ui_three),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = onDismiss) { Text("收起") }
+                TextButton(onClick = onDismiss) { Text(strings.getString(R.string.ui_collapse)) }
             }
             STEPS.forEachIndexed { index, item ->
                 val done = index < currentIndex ||
@@ -94,20 +97,20 @@ fun OnboardingCard(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            item.title,
+                            strings.getString(item.title),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         if (active) {
                             Text(
-                                item.detail,
+                                strings.getString(item.detail),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                             when (item.step) {
-                                OnboardingStep.TOY -> TextButton(onClick = onOpenToy, contentPadding = PaddingValues(0.dp)) { Text("去连接玩具 →") }
-                                OnboardingStep.AI -> TextButton(onClick = onOpenAiAccess, contentPadding = PaddingValues(0.dp)) { Text("打开 AI 接入 →") }
+                                OnboardingStep.TOY -> TextButton(onClick = onOpenToy, contentPadding = PaddingValues(0.dp)) { Text(strings.getString(R.string.ui_to_toys)) }
+                                OnboardingStep.AI -> TextButton(onClick = onOpenAiAccess, contentPadding = PaddingValues(0.dp)) { Text(strings.getString(R.string.ui_to_ai)) }
                                 else -> Unit
                             }
                         }
@@ -120,7 +123,7 @@ fun OnboardingCard(
                         onClick = onReplayNext,
                         modifier = Modifier.testTag("onboarding-replay-next"),
                     ) {
-                        Text(if (replayIndex == STEPS.size - 1) "完成" else "下一步")
+                        Text(if (replayIndex == STEPS.size - 1) strings.getString(R.string.ui_done) else strings.getString(R.string.ui_next))
                     }
                 }
             }

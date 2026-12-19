@@ -1,5 +1,6 @@
 package com.yingti.app.ui
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -22,7 +23,8 @@ import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Logout
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -43,41 +45,41 @@ import com.yingti.app.auth.ConnectionConfig
 import kotlin.math.roundToInt
 
 private enum class SuctionPanel { TOY, FREE }
-private data class ToyPreset(val label: String, val mode: Int, val level: Int, val detail: String)
+private data class ToyPreset(val label: String, val mode: Int, val level: Int, val detail: Int)
 
 private val toyPresets = listOf(
-    ToyPreset("1", 5, 1, "持续·弱"),
-    ToyPreset("2", 5, 2, "持续·中"),
-    ToyPreset("3", 5, 3, "持续·强"),
+    ToyPreset("1", 5, 1, R.string.ui_low),
+    ToyPreset("2", 5, 2, R.string.ui_medium),
+    ToyPreset("3", 5, 3, R.string.ui_high),
     // 4/5/6 → byte4 06/07/08，v0.19.0 按真机体感定名。
-    ToyPreset("4", 6, 3, "颤动"),
-    ToyPreset("5", 7, 3, "深吸"),
-    ToyPreset("6", 8, 3, "先短后长"),
+    ToyPreset("4", 6, 3, R.string.ui_flutter),
+    ToyPreset("5", 7, 3, R.string.ui_deep),
+    ToyPreset("6", 8, 3, R.string.ui_short_long),
 )
 
 // 真机定论去重后的 6 个有效模式（02=03 抖动、08=01 脉冲均同一模式，已合并；4/5/6 经真机实测定名）。
 private val suctionModes = listOf(
-    5 to "持续直吸",
-    1 to "脉冲",
-    2 to "抖动",
-    4 to "交替脉冲",
-    6 to "波浪律动",
-    7 to "规律吮吸",
+    5 to R.string.ui_steady,
+    1 to R.string.ui_pulse,
+    2 to R.string.ui_tremor,
+    4 to R.string.ui_alt_pulse,
+    6 to R.string.ui_wave_mode,
+    7 to R.string.ui_rhythmic,
 )
 
 // 震动档位语义（0-10 档全部实测校准：7/8/9 经真机逐档体验确定）。
 private val vibDescriptions = mapOf(
-    0 to "停止",
-    1 to "持续",
-    2 to "波浪",
-    3 to "尖锐波浪",
-    4 to "长振循环",
-    5 to "断续",
-    6 to "中震×6 + 强震×2",
-    7 to "微颤渐强",
-    8 to "中震×4 + 强震×1",
-    9 to "快速断续 + 强震×1",
-    10 to "满功率",
+    0 to R.string.ui_stop,
+    1 to R.string.ui_continuous,
+    2 to R.string.ui_wave_vib,
+    3 to R.string.ui_sharp,
+    4 to R.string.ui_long_vib,
+    5 to R.string.ui_bursts,
+    6 to R.string.ui_mix_6,
+    7 to R.string.ui_increase,
+    8 to R.string.ui_mix_4,
+    9 to R.string.ui_fast_mix,
+    10 to R.string.ui_max_power,
 )
 
 // 保存时已规范化地址。首次启动地址为空，展示时不再调用要求非空的 normalizedBaseUrl。
@@ -100,7 +102,10 @@ fun DashboardScreen(
     onSuction: (Double, Int) -> Unit = { _, _ -> },
     deviceAlias: String? = null,
     onRenameDevice: (String?) -> Unit = {},
+    savedDevices: List<Pair<String, String>> = emptyList(),
+    onSelectDevice: (String) -> Unit = { onSettings() },
 ) {
+    val strings = LocalContext.current
     var showRename by remember { mutableStateOf(false) }
     var slider by remember { mutableFloatStateOf(state.intensity / 10f) }
     var dragging by remember { mutableStateOf(false) }
@@ -120,21 +125,27 @@ fun DashboardScreen(
         IconButton(onClick = onToggleTheme) {
             Icon(
                 if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                if (darkTheme) "切换亮色" else "切换深色",
+                if (darkTheme) strings.getString(R.string.ui_light_switch) else strings.getString(R.string.ui_dark_switch),
             )
         }
-        IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "设置") }
-        IconButton(onClick = onLogout) { Icon(Icons.Outlined.Logout, "清除凭证并退出") }
+        IconButton(onClick = { onSelectDevice("") }) { Icon(Icons.Outlined.Add, strings.getString(R.string.ui_add)) }
+        IconButton(onClick = onLogout) { Icon(Icons.Outlined.Logout, strings.getString(R.string.ui_sign_out)) }
     }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(PageStyle.gap),
         ) {
+            if (savedDevices.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                savedDevices.forEach { (address, name) ->
+                    AssistChip(onClick = { onSelectDevice(address) }, label = { Text(name) })
+                }
+            }
             Row(Modifier.testTag("connection-cards").height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PageStyle.gap)) {
-                StatusCard(Modifier.weight(1f), Icons.Outlined.Bluetooth, "蓝牙", state.bleStatus)
+                StatusCard(Modifier.weight(1f), Icons.Outlined.Bluetooth, strings.getString(R.string.ui_bluetooth), state.bleStatus)
                 StatusCard(
                     Modifier.weight(1f), Icons.Outlined.Cloud, "Relay", state.relayStatus,
-                    server.removePrefix("https://").ifBlank { "未登录" },
+                    server.removePrefix("https://").ifBlank { strings.getString(R.string.ui_signed_out) },
                 )
             }
 
@@ -148,12 +159,12 @@ fun DashboardScreen(
                                 DeviceAlias.displayName(deviceAlias, state.deviceName),
                                 style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier
-                                    .clickable(onClickLabel = "修改设备名") { showRename = true }
+                                    .clickable(onClickLabel = strings.getString(R.string.ui_rename)) { showRename = true }
                                     .testTag("device-name"),
                             )
                             when (state.toyControl) {
-                                ToyControl.RUNNING -> Text("播放中", color = MaterialTheme.colorScheme.secondary)
-                                ToyControl.PAUSED -> Text("已暂停", color = MaterialTheme.colorScheme.secondary)
+                                ToyControl.RUNNING -> Text(strings.getString(R.string.ui_playing), color = MaterialTheme.colorScheme.secondary)
+                                ToyControl.PAUSED -> Text(strings.getString(R.string.ui_paused), color = MaterialTheme.colorScheme.secondary)
                                 ToyControl.IDLE -> Unit
                             }
                         }
@@ -172,8 +183,8 @@ fun DashboardScreen(
                                     ToyControl.IDLE -> Icons.Filled.Stop
                                 },
                                 contentDescription = when (state.toyControl) {
-                                    ToyControl.RUNNING -> "暂停全部输出"
-                                    ToyControl.PAUSED -> "继续播放"
+                                    ToyControl.RUNNING -> strings.getString(R.string.ui_pause_all)
+                                    ToyControl.PAUSED -> strings.getString(R.string.ui_resume)
                                     ToyControl.IDLE -> "STOP ALL"
                                 },
                                 tint = Color.White,
@@ -182,10 +193,10 @@ fun DashboardScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text("震动", style = MaterialTheme.typography.titleLarge)
+                    Text(strings.getString(R.string.ui_vibration), style = MaterialTheme.typography.titleLarge)
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("${(slider * 10).roundToInt()}", style = MaterialTheme.typography.displayMedium)
-                        Text(" / 10 档", modifier = Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.secondary)
+                        Text(strings.getString(R.string.ui_vib_max), modifier = Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.secondary)
                     }
                     Slider(
                         value = slider,
@@ -196,7 +207,7 @@ fun DashboardScreen(
                     val level = (slider * 10).roundToInt()
                     vibDescriptions[level]?.let { desc ->
                         Text(
-                            "档位 $level · $desc",
+                            strings.getString(R.string.ui_level_info, level, strings.getString(desc)),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -206,11 +217,11 @@ fun DashboardScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = onScan) { Text("重新扫描") }
+                        TextButton(onClick = onScan) { Text(strings.getString(R.string.ui_scan_again)) }
                         TextButton(onClick = {
                             slider = 0f
                             onVibrate(0.0)
-                        }) { Text("停止") }
+                        }) { Text(strings.getString(R.string.ui_stop)) }
                     }
                 }
             }
@@ -254,7 +265,7 @@ fun DashboardScreen(
         var aliasInput by remember { mutableStateOf(deviceAlias.orEmpty()) }
         AlertDialog(
             onDismissRequest = { showRename = false },
-            title = { Text("修改设备名") },
+            title = { Text(strings.getString(R.string.ui_rename)) },
             text = {
                 OutlinedTextField(
                     value = aliasInput,
@@ -262,7 +273,7 @@ fun DashboardScreen(
                     singleLine = true,
                     placeholder = { Text(state.deviceName ?: DeviceAlias.DEFAULT_NAME) },
                     supportingText = {
-                        Text("留空保存即恢复默认名称 · ${DeviceAlias.length(aliasInput)}/${DeviceAlias.MAX_LENGTH}")
+                        Text("${strings.getString(R.string.ui_default_name)} · ${DeviceAlias.length(aliasInput)}/${DeviceAlias.MAX_LENGTH}")
                     },
                     modifier = Modifier.fillMaxWidth().testTag("device-alias-input"),
                 )
@@ -271,10 +282,10 @@ fun DashboardScreen(
                 TextButton(onClick = {
                     onRenameDevice(DeviceAlias.normalize(aliasInput))
                     showRename = false
-                }) { Text("保存") }
+                }) { Text(strings.getString(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRename = false }) { Text("取消") }
+                TextButton(onClick = { showRename = false }) { Text(strings.getString(R.string.ui_cancel)) }
             },
         )
     }
@@ -282,6 +293,7 @@ fun DashboardScreen(
 
 @Composable
 private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, status: String, subtitle: String? = null) {
+    val strings = LocalContext.current
     Surface(
         modifier = modifier.fillMaxHeight().frostedBackground(),
         shape = PageStyle.cardShape,
@@ -308,7 +320,7 @@ private fun StatusCard(modifier: Modifier, icon: androidx.compose.ui.graphics.ve
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    status,
+                    strings.statusText(status),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -339,10 +351,11 @@ private fun SuctionCard(
     onSuction: (Double, Int) -> Unit,
     onStopSuction: () -> Unit,
 ) {
+    val strings = LocalContext.current
     Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("吮吸", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text(strings.getString(R.string.ui_suction), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 TabRow(
                     selectedTabIndex = panel.ordinal,
                     modifier = Modifier.width(180.dp),
@@ -351,12 +364,12 @@ private fun SuctionCard(
                     Tab(
                         selected = panel == SuctionPanel.TOY,
                         onClick = { onPanelChange(SuctionPanel.TOY) },
-                        text = { Text("玩具预设") },
+                        text = { Text(strings.getString(R.string.ui_presets)) },
                     )
                     Tab(
                         selected = panel == SuctionPanel.FREE,
                         onClick = { onPanelChange(SuctionPanel.FREE) },
-                        text = { Text("自由组合") },
+                        text = { Text(strings.getString(R.string.ui_manual)) },
                     )
                 }
             }
@@ -383,7 +396,7 @@ private fun SuctionCard(
                                         maxLines = 1,
                                     )
                                     Text(
-                                        preset.detail,
+                                        strings.getString(preset.detail),
                                         style = MaterialTheme.typography.labelSmall,
                                         textAlign = TextAlign.Center,
                                         maxLines = 2,
@@ -397,12 +410,12 @@ private fun SuctionCard(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onStopSuction) { Text("停止") }
+                    TextButton(onClick = onStopSuction) { Text(strings.getString(R.string.ui_stop)) }
                 }
             } else {
                 // 自由组合模式：流体双轨分段控件 (Fluid Segmented Dual-Track)
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("模式", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    Text(strings.getString(R.string.ui_mode), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         suctionModes.chunked(3).forEach { row ->
                             val selectedIndex = row.indexOfFirst { it.first == mode }
@@ -465,7 +478,7 @@ private fun SuctionCard(
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Text(
-                                                    text = label,
+                                                    text = strings.getString(label),
                                                     style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                                     color = if (selected) MaterialTheme.colorScheme.primary
@@ -480,7 +493,7 @@ private fun SuctionCard(
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text("${level.roundToInt()}", style = MaterialTheme.typography.displaySmall)
-                        Text(" / 5 档", modifier = Modifier.padding(bottom = 6.dp), color = MaterialTheme.colorScheme.secondary)
+                        Text(strings.getString(R.string.ui_suck_max), modifier = Modifier.padding(bottom = 6.dp), color = MaterialTheme.colorScheme.secondary)
                     }
                     Slider(
                         value = level,
@@ -497,6 +510,7 @@ private fun SuctionCard(
 
 @Composable
 internal fun ProtocolDebugCard(lastMessage: String, onSendRaw: (String) -> Unit) {
+    val strings = LocalContext.current
     var rawInput by remember { mutableStateOf("") }
     var sentConfirm by remember { mutableStateOf(false) }
 
@@ -507,7 +521,7 @@ internal fun ProtocolDebugCard(lastMessage: String, onSendRaw: (String) -> Unit)
         tonalElevation = 1.dp,
     ) {
         Column(Modifier.padding(PageStyle.cardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("协议调试", style = MaterialTheme.typography.titleMedium)
+            Text(strings.getString(R.string.ui_debug), style = MaterialTheme.typography.titleMedium)
             Text(
                 "原始帧下发（大写 HEX，以 55AA 开头，必须为 8/9/10 字节）",
                 style = MaterialTheme.typography.bodySmall,

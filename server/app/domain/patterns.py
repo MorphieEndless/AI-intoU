@@ -7,7 +7,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from app.db import get_engine
 from app.models.library import LibraryPattern, LibraryImport
@@ -172,3 +172,37 @@ class PatternStore:
                 raise ValueError("A waveform with this name now exists")
             row.deleted_at = None
             return p
+
+    def merge_archive(self, uid, archive):
+        """Preserve target-only rows and newer edits. Never replace a definition."""
+        with self._session() as session:
+            session.execute(text("BEGIN IMMEDIATE"))
+            existing = {r.id: r for r in session.scalars(
+                select(LibraryPattern).where(LibraryPattern.user_id == uid))}
+            names = {self._pattern(r).name.strip().lower() for r in existing.values()
+                     if r.deleted_at is None}
+            added = 0
+            for p in archive.patterns:
+                row = existing.get(p.id)
+                if p.builtin:
+                    if row is None:
+                        row = self._row(uid, builtin_pattern())
+                        session.add(row)
+                elif row is None:
+                    if p.name.strip().lower() in names:
+                        raise ValueError("Name conflict")
+                    session.add(self._row(uid, p))
+                    added += 1
+                    continue
+                else:
+                    current = self._pattern(row)
+                    fields = {"name", "steps", "intensity_scale", "device"}
+                    if row.deleted_at is not None or current.model_dump(include=fields) != p.model_dump(include=fields):
+                        raise ValueError("Definition conflict")
+                    if p.updated_at > row.updated_at:
+                        row.definition = current.model_copy(update={"repeat": p.repeat}).model_dump_json()
+                if p.updated_at > row.updated_at:
+                    row.description = p.description
+                    row.is_liked, row.is_favorite = p.is_liked, p.is_favorite
+                    row.updated_at = min(p.updated_at, time.time())
+            return added

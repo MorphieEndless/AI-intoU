@@ -4,9 +4,9 @@ import android.content.Context
 
 /**
  * UI 偏好（普通 SharedPreferences，非敏感数据）：
- * - 深色/亮色模式（默认跟随系统首启，之后手动切换持久化）
+ * - 可选跟随系统，保留手动深色/亮色设置
  * - 主题（仅未指定主题时使用浆果红）
- * - 开发者模式（默认开启：主页面显示协议调试 HEX 入口；关闭后完全隐藏）
+ * - 开发者模式（默认开启，控制本机协议调试入口）
  */
 object UiPrefs {
     private const val PREFS = "yingti_ui"
@@ -25,11 +25,17 @@ object UiPrefs {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    fun darkSystem(context: Context): Boolean = prefs(context).getBoolean("dark_system", false)
+
+    fun setDarkSystem(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean("dark_system", value).apply()
+    }
+
     fun darkTheme(context: Context): Boolean =
         prefs(context).getBoolean(KEY_DARK, false)
 
     fun setDarkTheme(context: Context, value: Boolean) {
-        prefs(context).edit().putBoolean(KEY_DARK, value).apply()
+        prefs(context).edit().putBoolean("dark_system", false).putBoolean(KEY_DARK, value).apply()
     }
 
     fun paletteKey(context: Context): String =

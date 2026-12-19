@@ -26,6 +26,9 @@ interface AccountApi {
     suspend fun revokeInvite(id: String)
     suspend fun users(): List<UserInfo>
     suspend fun setUserActive(id: String, active: Boolean)
+    suspend fun issueTemporaryPassword(id: String): String
+    suspend fun beginAuthenticator(password: String): String
+    suspend fun confirmAuthenticator(code: String)
     suspend fun resetUserPassword(id: String, password: String)
 }
 
@@ -85,6 +88,17 @@ class AccountSession(
     override suspend fun revokeInvite(id: String) = withSession { b, s -> api.revokeInvite(b, s, id) }
     override suspend fun users() = withSession { b, s -> api.listUsers(b, s) }
     override suspend fun setUserActive(id: String, active: Boolean) = withSession { b, s -> api.setUserActive(b, s, id, active) }
+    override suspend fun issueTemporaryPassword(id: String): String {
+        require(id.matches(Regex("[A-Za-z0-9-]{1,64}")))
+        return withSession { b, s -> api.adminPost(b, s, "users/$id/temporary-password", org.json.JSONObject()) }
+            .getString("temporary_password")
+    }
+    override suspend fun beginAuthenticator(password: String) = withSession { b, s ->
+        api.adminPost(b, s, "authenticator", org.json.JSONObject().put("password", password))
+    }.getString("secret")
+    override suspend fun confirmAuthenticator(code: String) {
+        withSession { b, s -> api.adminPost(b, s, "authenticator/confirm", org.json.JSONObject().put("code", code)) }
+    }
     override suspend fun resetUserPassword(id: String, password: String) =
         withSession { b, s -> api.resetUserPassword(b, s, id, password) }
 }

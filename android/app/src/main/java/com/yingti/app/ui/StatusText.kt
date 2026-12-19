@@ -1,0 +1,52 @@
+package com.yingti.app.ui
+
+import android.content.Context
+import com.yingti.app.R
+
+/** Translate internal status values at the display boundary only. */
+internal fun Context.statusText(value: String): String = when (value) {
+    "手机" -> getString(R.string.ui_phone)
+    "系统" -> getString(R.string.ui_system)
+    "待处理" -> getString(R.string.ui_queued)
+    "已提交蓝牙" -> getString(R.string.ui_sent)
+    "手机端运行中" -> getString(R.string.ui_executing)
+    "手机端已完成" -> getString(R.string.ui_completed)
+    "失败" -> getString(R.string.ui_failed)
+    "已停止 / 被替换" -> getString(R.string.ui_stopped)
+    "上次进程已结束" -> getString(R.string.ui_interrupted)
+    "请检查蓝牙和附近设备权限" -> getString(R.string.ui_ble_permission)
+    "播放中" -> getString(R.string.ui_playing)
+    "未连接" -> getString(R.string.ui_offline)
+    "已连接" -> getString(R.string.ui_online)
+    "正在扫描…" -> getString(R.string.ui_scanning)
+    "正在连接…" -> getString(R.string.ui_connecting)
+    "连接已断开" -> getString(R.string.ui_disconnected)
+    "连接超时" -> getString(R.string.ui_connected_timeout)
+    "蓝牙未开启" -> getString(R.string.ui_ble_off)
+    "扫描结束" -> getString(R.string.ui_ble_scan_end)
+    "扫描失败" -> getString(R.string.ui_ble_scan_failed)
+    "没有可写特征" -> getString(R.string.ui_no_char)
+    "已发送停止帧" -> getString(R.string.ui_sent_stop)
+    "写入异常，请手动关闭设备" -> getString(R.string.ui_write_failed)
+    "浆果红" -> getString(R.string.ui_berry)
+    "雾霾蓝" -> getString(R.string.ui_blue)
+    "青松绿" -> getString(R.string.ui_pine)
+    "蜂蜜黄" -> getString(R.string.ui_honey)
+    "烟熏紫" -> getString(R.string.ui_purple)
+    "缺少蓝牙权限" -> getString(R.string.ui_missing_perm)
+    "未发现 SX589B" -> getString(R.string.ui_no_toy)
+    "正在重新连接…" -> getString(R.string.ui_reconnect)
+    "持续直吸" -> getString(R.string.ui_steady)
+    "脉冲" -> getString(R.string.ui_pulse)
+    "抖动" -> getString(R.string.ui_tremor)
+    "交替脉冲" -> getString(R.string.ui_alt_pulse)
+    "波浪律动" -> getString(R.string.ui_wave_mode)
+    "尖锐波浪" -> getString(R.string.ui_sharp)
+    "可用" -> getString(R.string.ui_signed)
+    "已用完" -> getString(R.string.ui_used)
+    "已过期" -> getString(R.string.ui_invalid)
+    "已撤销" -> getString(R.string.ui_revoked)
+    "正在认证…" -> getString(R.string.ui_authenticating)
+    "已断开" -> getString(R.string.ui_relay_off)
+    else -> value
+}

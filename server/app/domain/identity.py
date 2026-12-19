@@ -68,6 +68,8 @@ def _validate_username(username: str) -> None:
 
 
 def _validate_password(password: str) -> None:
+    if len((password or "").encode()) > 72:
+        raise IdentityError("Password must fit in 72 bytes")
     if len(password or "") < MIN_PASSWORD:
         raise IdentityError(f"Password must be at least {MIN_PASSWORD} characters")
 
@@ -147,6 +149,9 @@ def set_password(
     _validate_password(password)
     user = require_user(session, username=username, user_id=user_id)
     user.password_hash = hash_password(password)
+    user.session_version += 1
+    user.temporary_hash = user.temporary_until = None
+    user.pending_secret = user.pending_until = None
     session.flush()
     return user
 

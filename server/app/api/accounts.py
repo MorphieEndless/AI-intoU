@@ -20,7 +20,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text as sql
 
 from app.api.deps import client_ip, guard_auth_attempt, json_body, require_session
 from app.config import settings
@@ -91,7 +91,7 @@ def _session_response(user) -> dict:
     return SessionResponse(
         user_id=user.id,
         username=user.username,
-        token=issue_session_token(user.id, user.username),
+        token=issue_session_token(user.id, user.username, session_version=user.session_version),
         expires_in_hours=settings.SESSION_TOKEN_TTL_HOURS,
         is_admin=bool(user.is_admin),
     ).model_dump()
@@ -235,10 +235,12 @@ async def create_token(request: Request):
 
     def _mint():
         with session_scope() as s:
+            # Password recovery may have invalidated this session after require_session.
+            s.execute(sql("BEGIN IMMEDIATE"))
             user = get_user(s, user_id=principal.user_id)
-            if user is None:
-                raise IdentityError("账号不存在")
-            replaced = 0
+            if not user or not user.is_active or user.session_version != principal.session_version:
+                raise IdentityError("登录已失效，请重新登录")
+            replaced = []
             name = req.name.strip()
             if req.replace_existing:
                 for row in s.scalars(select(ApiToken).where(
@@ -246,17 +248,20 @@ async def create_token(request: Request):
                     ApiToken.name == name, ApiToken.revoked_at.is_(None),
                 )):
                     revoke_token(s, user, row.id)
-                    replaced += 1
+                    replaced.append(row.id)
             active = sum(1 for r in list_tokens(s, user) if token_state(r) == "active")
             if active >= MAX_ACTIVE_TOKENS:
                 raise IdentityError(f"有效 token 最多 {MAX_ACTIVE_TOKENS} 个，先撤销几个不用的吧")
             plaintext, row = mint_token(s, user, name=name, kind=req.kind)
-            return CreatedToken(token=plaintext, info=token_info(row), replaced=replaced)
+            return CreatedToken(token=plaintext, info=token_info(row), replaced=len(replaced)), replaced
 
     try:
-        created = await asyncio.to_thread(_mint)
+        created, replaced = await asyncio.to_thread(_mint)
     except IdentityError as exc:
         raise HTTPException(400, _say(exc)) from None
+    if req.kind == "phone":
+        for token_id in replaced:
+            await registry.disconnect(principal.user_id, token_id=token_id, reason="Phone replaced")
     log.info("Token minted: user=%s kind=%s name=%s", principal.username, req.kind, req.name)
     return created.model_dump()
 

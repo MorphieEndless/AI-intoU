@@ -1,5 +1,6 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -76,6 +77,7 @@ internal fun UpdateContent(
     onOpenReleasePage: () -> Unit,
     sdkInt: Int = Build.VERSION.SDK_INT,
 ) {
+    val strings = LocalContext.current
     val release = state.release
     val showRelease = release != null && when (state) {
         is UpdateState.Available, is UpdateState.Probing, is UpdateState.Downloading,
@@ -83,29 +85,29 @@ internal fun UpdateContent(
         is UpdateState.Failed -> true
         else -> false
     }
-    SubPage(title = "检查更新", onBack = onBack, onRefresh = onCheck, busy = state is UpdateState.Checking) {
-        SettingsSection("当前版本") {
+    SubPage(title = strings.getString(R.string.ui_check_update), onBack = onBack, onRefresh = onCheck, busy = state is UpdateState.Checking) {
+        SettingsSection(strings.getString(R.string.ui_version)) {
             Text("AI-intoU · 樱趣 $currentVersion", style = MaterialTheme.typography.bodyMedium)
         }
 
         when (state) {
             is UpdateState.Checking -> Text(
-                "正在检查 GitHub 上的最新版本…",
+                strings.getString(R.string.ui_checking),
                 style = MaterialTheme.typography.bodySmall,
             )
             is UpdateState.UpToDate -> if (state.latest == null) {
-                NoticeBanner("GitHub 上还没有发布版本")
+                NoticeBanner(strings.getString(R.string.ui_no_releases))
             } else {
-                NoticeBanner("已是最新版本（${state.latest.tag}）")
+                NoticeBanner(strings.getString(R.string.ui_latest, state.latest.tag))
             }
             is UpdateState.Failed -> ErrorBanner(state.message)
             else -> {}
         }
 
         if (showRelease && release != null) {
-            SettingsSection("发现新版本 ${release.tag}") {
+            SettingsSection(strings.getString(R.string.ui_update, release.tag)) {
                 Text(
-                    "发布于 ${release.publishedAt} · ${formatSize(release.apk?.size ?: 0L)}",
+                    "${release.publishedAt} · ${formatSize(release.apk?.size ?: 0L)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -114,16 +116,16 @@ internal fun UpdateContent(
                         YingtiPrimaryButton(
                             onClick = onDownload,
                             modifier = Modifier.fillMaxWidth().testTag("update-download"),
-                        ) { Text("下载更新") }
+                        ) { Text(strings.getString(R.string.ui_download)) }
                         Text(
-                            "自动测速，选最快的下载源交给系统下载",
+                            strings.getString(R.string.ui_fastest),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
                         )
                     }
                     is UpdateState.Probing -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text("正在测速，选择最快的下载源…", style = MaterialTheme.typography.bodySmall)
+                        Text(strings.getString(R.string.ui_speed), style = MaterialTheme.typography.bodySmall)
                     }
                     is UpdateState.Downloading -> {
                         val fraction = if (state.total > 0) {
@@ -139,26 +141,25 @@ internal fun UpdateContent(
                                 " · ${formatSize(state.bytesPerSecond)}/s · $percent%",
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        TextButton(onClick = onCancel) { Text("取消") }
+                        TextButton(onClick = onCancel) { Text(strings.getString(R.string.ui_cancel)) }
                     }
                     is UpdateState.Verifying -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text("正在校验安装包…", style = MaterialTheme.typography.bodySmall)
+                        Text(strings.getString(R.string.ui_verifying), style = MaterialTheme.typography.bodySmall)
                     }
                     is UpdateState.Downloaded -> {
                         Text(
-                            "下载完成，已通过${if (state.release.apk?.sha256 != null) "SHA-256、" else ""}" +
-                                "包名、版本与签名校验（来源：${state.source.name}）",
+                            strings.getString(R.string.ui_downloaded, if (state.release.apk?.sha256 != null) "SHA-256 / " else "", state.source.name),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Text(
-                            "请点通知栏里系统的「下载完成」通知安装。安装由系统发起，樱趣不需要任何安装权限。",
+                            strings.getString(R.string.ui_install_hint),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.testTag("update-install-hint"),
                         )
                         if (sdkInt < 34) {
                             Text(
-                                "Android 13 及以下的部分系统点通知后不会弹出安装界面，这时请用下方「在浏览器中打开 Release 页面」下载安装。",
+                                strings.getString(R.string.ui_legacy),
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.testTag("update-legacy-hint"),
                             )
@@ -167,13 +168,13 @@ internal fun UpdateContent(
                     else -> {}
                 }
                 OutlinedButton(onClick = onOpenReleasePage, modifier = Modifier.fillMaxWidth()) {
-                    Text("在浏览器中打开 Release 页面")
+                    Text(strings.getString(R.string.ui_release))
                 }
             }
         }
 
         if (release != null && release.notes.isNotBlank()) {
-            SettingsSection("更新说明") {
+            SettingsSection(strings.getString(R.string.ui_notes)) {
                 releaseNoteLines(release.notes).forEach { line ->
                     when (line) {
                         is NoteLine.Heading -> Text(line.text, style = MaterialTheme.typography.titleSmall)
@@ -189,7 +190,7 @@ internal fun UpdateContent(
             }
         }
 
-        SettingsSection("下载源") {
+        SettingsSection(strings.getString(R.string.ui_sources)) {
             val inUse = when (state) {
                 is UpdateState.Downloading -> state.source
                 is UpdateState.Verifying -> state.source
@@ -203,11 +204,11 @@ internal fun UpdateContent(
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.weight(1f),
                     )
-                    if (source == inUse) StatusPill("使用中", emphasized = true)
+                    if (source == inUse) StatusPill(strings.getString(R.string.ui_active), emphasized = true)
                 }
             }
             Text(
-                "下载时自动测速，选最快的源交给系统下载管理器；无论来自哪个源，都要通过 SHA-256 与签名校验，不通过会自动删除。",
+                strings.getString(R.string.ui_source_hint),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

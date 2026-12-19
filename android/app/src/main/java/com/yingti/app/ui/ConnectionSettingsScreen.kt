@@ -1,5 +1,6 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -77,9 +78,13 @@ internal fun ConnectionSettingsScreen(
     overlayPermitted: Boolean = true,
     onOverlayChange: (Boolean) -> Unit = {},
     onRequestOverlayPermission: () -> Unit = {},
+    darkSystem: Boolean = false,
+    onDarkSystemChange: (Boolean) -> Unit = {},
+    onRecover: suspend (ConnectionConfig, String, String) -> Unit = { _, _, _ -> },
     onboarding: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val strings = context.resources
     fun openProjectPage(url: String) {
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -148,15 +153,15 @@ internal fun ConnectionSettingsScreen(
                 showClearDialog = false
                 pasteBlocked = false
             },
-            title = { Text("确认清除全部本机记录？", color = MaterialTheme.colorScheme.error) },
+            title = { Text(strings.getString(R.string.ui_erase_confirm), color = MaterialTheme.colorScheme.error) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        "将永久抹除本机保存的全部操作日志、使用频率及波形播放统计，不可恢复。云端波形与硬件不受影响。",
+                        strings.getString(R.string.ui_erase_body),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "为防止误触破坏，请在下方手动输入当前 Token 的末尾 $CONFIRM_TAIL_LENGTH 位以确认（不可粘贴）：",
+                        strings.getString(R.string.ui_token_prompt, CONFIRM_TAIL_LENGTH),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -169,8 +174,8 @@ internal fun ConnectionSettingsScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 if (token.trim().isNotBlank())
-                                    "当前 Token 末尾 $CONFIRM_TAIL_LENGTH 位（完整 Token 共 ${token.trim().length} 位）"
-                                else "确认短语",
+                                    strings.getString(R.string.ui_token_tail, CONFIRM_TAIL_LENGTH, token.trim().length)
+                                else strings.getString(R.string.ui_confirm_phrase),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary,
                             )
@@ -195,23 +200,23 @@ internal fun ConnectionSettingsScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
-                            label = { Text("手动输入末尾 $CONFIRM_TAIL_LENGTH 位") },
+                            label = { Text(strings.getString(R.string.ui_suffix, CONFIRM_TAIL_LENGTH)) },
                             placeholder = {
-                                Text("不可粘贴，请手动输入", style = MaterialTheme.typography.bodySmall)
+                                Text(strings.getString(R.string.ui_no_paste), style = MaterialTheme.typography.bodySmall)
                             },
                             isError = pasteBlocked || (clearConfirmInput.isNotBlank() && !isConfirmMatched),
                             supportingText = {
                                 when {
                                     pasteBlocked -> Text(
-                                        "⚠️ 检测到粘贴操作，已拦截！请手动逐字输入。",
+                                        strings.getString(R.string.ui_paste_block),
                                         color = MaterialTheme.colorScheme.error,
                                     )
                                     clearConfirmInput.isNotBlank() && !isConfirmMatched -> Text(
-                                        "末尾 $CONFIRM_TAIL_LENGTH 位不匹配，请核对上方字符",
+                                        strings.getString(R.string.ui_token_error, CONFIRM_TAIL_LENGTH),
                                         color = MaterialTheme.colorScheme.error,
                                     )
                                     isConfirmMatched -> Text(
-                                        "验证通过",
+                                        strings.getString(R.string.ui_verified),
                                         color = MaterialTheme.colorScheme.primary,
                                     )
                                 }
@@ -230,7 +235,7 @@ internal fun ConnectionSettingsScreen(
                     enabled = isConfirmMatched,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                 ) {
-                    Text("确认删除")
+                    Text(strings.getString(R.string.ui_confirm_delete))
                 }
             },
             dismissButton = {
@@ -238,7 +243,7 @@ internal fun ConnectionSettingsScreen(
                     showClearDialog = false
                     pasteBlocked = false
                 }) {
-                    Text("取消")
+                    Text(strings.getString(R.string.ui_cancel))
                 }
             },
         )
@@ -253,12 +258,12 @@ internal fun ConnectionSettingsScreen(
     ) {
         onboarding?.invoke()
 
-        SettingsSection("登录认证") {
+        SettingsSection(strings.getString(R.string.ui_login_group)) {
             OutlinedTextField(
                 value = server,
                 onValueChange = { server = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("服务器地址") },
+                label = { Text(strings.getString(R.string.ui_server)) },
                 placeholder = { Text("https://your-server.example.com") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
@@ -266,31 +271,31 @@ internal fun ConnectionSettingsScreen(
             if (isHttp) {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium) {
                     Text(
-                        "HTTP 不加密账号、Bearer Token 和控制命令，只建议在可信局域网或 VPN 内使用。",
+                        strings.getString(R.string.ui_cleartext),
                         Modifier.fillMaxWidth().padding(14.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
-            Text("认证方式", style = MaterialTheme.typography.labelLarge)
+            Text(strings.getString(R.string.ui_auth_method), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 FilterChip(
                     selected = authMode == AuthMode.TOKEN,
                     onClick = { authMode = AuthMode.TOKEN },
-                    label = { Text("手机 Token") },
+                    label = { Text(strings.getString(R.string.ui_phone_token)) },
                 )
                 FilterChip(
                     selected = authMode == AuthMode.ACCOUNT,
                     onClick = { authMode = AuthMode.ACCOUNT },
-                    label = { Text("账号登录") },
+                    label = { Text(strings.getString(R.string.ui_account)) },
                 )
             }
             if (authMode == AuthMode.TOKEN) {
                 SecretField(
                     value = token,
                     onValueChange = { token = it },
-                    label = "手机 Token（aiu_phone_…）",
+                    label = strings.getString(R.string.ui_phone_field),
                     visible = showSecret,
                     onToggleVisibility = { showSecret = !showSecret },
                 )
@@ -299,43 +304,44 @@ internal fun ConnectionSettingsScreen(
                     value = username,
                     onValueChange = { username = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("用户名") },
+                    label = { Text(strings.getString(R.string.ui_username)) },
                     leadingIcon = { Icon(Icons.Outlined.Person, null) },
                     singleLine = true,
                 )
                 SecretField(
                     value = password,
                     onValueChange = { password = it },
-                    label = "密码",
+                    label = strings.getString(R.string.ui_password),
                     visible = showSecret,
                     onToggleVisibility = { showSecret = !showSecret },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = rememberPassword, onCheckedChange = { rememberPassword = it })
-                    Text("记住密码（加密存储，下次自动填充）", style = MaterialTheme.typography.bodySmall)
+                    Text(strings.getString(R.string.ui_remember_password), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (authMode == AuthMode.ACCOUNT) {
+                if (!registering) RecoverPassword(draft, onRecover)
                 TextButton(onClick = { registering = !registering }, contentPadding = PaddingValues(0.dp)) {
-                    Text(if (registering) "▾ 已有账号，直接登入" else "▸ 有邀请码？注册新账号")
+                    Text(if (registering) strings.getString(R.string.ui_existing) else strings.getString(R.string.ui_register))
                 }
                 if (registering) {
                     OutlinedTextField(
                         value = inviteCode,
                         onValueChange = { inviteCode = it },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("邀请码（XXXX-XXXX-XXXX）") },
+                        label = { Text(strings.getString(R.string.ui_invite_field)) },
                         singleLine = true,
                     )
                     SecretField(
                         value = confirmPassword,
                         onValueChange = { confirmPassword = it },
-                        label = "确认密码",
+                        label = strings.getString(R.string.ui_repeat_password),
                         visible = showSecret,
                         onToggleVisibility = { showSecret = !showSecret },
                     )
                     if (confirmPassword.isNotEmpty() && confirmPassword != password) {
-                        Text("两次输入的密码不一致", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Text(strings.getString(R.string.ui_different), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -351,10 +357,10 @@ internal fun ConnectionSettingsScreen(
                 enabled = !loading && (if (registerMode) registerReady else formReady),
             ) {
                 if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else Text(if (registerMode) "注册并登入" else "登入")
+                else Text(if (registerMode) strings.getString(R.string.ui_signup) else strings.getString(R.string.ui_login))
             }
             if (registerMode && password.isNotEmpty() && password.length < 8) {
-                Text("密码至少 8 位", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                Text(strings.getString(R.string.ui_minimum), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
         }
 
@@ -370,51 +376,57 @@ internal fun ConnectionSettingsScreen(
         }
 
         if (configured) {
-            SettingsSection("AI 接入") {
+            SettingsSection(strings.getString(R.string.ui_ai)) {
                 Text(
-                    "为 RikkaHub、Cherry Studio、Claude Desktop 等 AI 客户端生成专用 token，一键复制 MCP 配置。",
+                    strings.getString(R.string.ui_ai_info),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                 )
-                YingtiPrimaryButton(onClick = onOpenAiAccess, modifier = Modifier.fillMaxWidth()) { Text("打开 AI 接入") }
+                YingtiPrimaryButton(onClick = onOpenAiAccess, modifier = Modifier.fillMaxWidth()) { Text(strings.getString(R.string.ui_ai_open)) }
             }
         }
 
-        SettingsSection("外观与悬浮球") {
+        SettingsSection(strings.getString(R.string.ui_appearance)) {
+            LanguagePicker(context)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(strings.getString(R.string.ui_dark_system), Modifier.weight(1f))
+                Switch(darkSystem, onDarkSystemChange)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("深色模式", style = MaterialTheme.typography.bodyLarge)
+                    Text(strings.getString(R.string.ui_dark), style = MaterialTheme.typography.bodyLarge)
                 }
-                Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
+                Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange, enabled = !darkSystem)
             }
             ThemePicker(darkTheme, paletteKey, onPaletteChange)
             if (background != null) {
                 HorizontalDivider()
-                Text("自定义背景图片", style = MaterialTheme.typography.bodyLarge)
+                Text(strings.getString(R.string.ui_background), style = MaterialTheme.typography.bodyLarge)
                 BackgroundActions(background)
                 if (background.image != null) {
-                    TransparencySlider("底图透明度", background.transparency) { background.transparency = it }
+                    TransparencySlider(strings.getString(R.string.ui_opacity), background.transparency) { background.transparency = it }
                 }
-                TransparencySlider("气泡透明度", background.bubbleTransparency) { background.bubbleTransparency = it }
+                TransparencySlider(strings.getString(R.string.ui_bubbles), background.bubbleTransparency) { background.bubbleTransparency = it }
                 if (background.image != null) GlassStrengthSlider(background)
             }
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("红色悬浮球（急停 / 继续）", style = MaterialTheme.typography.bodyLarge)
+                    Text(strings.getString(R.string.ui_floating), style = MaterialTheme.typography.bodyLarge)
                 }
                 Switch(checked = overlayEnabled, onCheckedChange = onOverlayChange, modifier = Modifier.testTag("overlay-switch"))
             }
             if (overlayEnabled && !overlayPermitted) {
-                Text("需要授予“显示在其他应用上层”权限", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                TextButton(onClick = onRequestOverlayPermission) { Text("去开启") }
+                Text(strings.getString(R.string.ui_permission), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                TextButton(onClick = onRequestOverlayPermission) { Text(strings.getString(R.string.ui_enable_now)) }
             }
         }
 
-        SettingsSection("数据管理") {
+        SettingsSection(strings.getString(R.string.ui_data)) {
+            BackupPanel(initialConfig, configured)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("记录日志", style = MaterialTheme.typography.bodyLarge)
+                    Text(strings.getString(R.string.ui_record), style = MaterialTheme.typography.bodyLarge)
                 }
                 Switch(
                     checked = recording,
@@ -424,16 +436,21 @@ internal fun ConnectionSettingsScreen(
             }
         }
 
-        SettingsSection("开发者选项") {
+        var stress by remember { mutableStateOf(false) }
+        val taps = remember { TapCounter() }
+        if (stress) StressPanel { stress = false }
+        SettingsSection(strings.getString(R.string.ui_developer), Modifier.testTag("developer-heading").clickable {
+            if (taps.hit(android.os.SystemClock.elapsedRealtime())) stress = true
+        }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("协议调试入口", style = MaterialTheme.typography.bodyLarge)
+                    Text(strings.getString(R.string.ui_show_debug), style = MaterialTheme.typography.bodyLarge)
                 }
                 Switch(checked = devMode, onCheckedChange = onDevModeChange)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("实验性功能", style = MaterialTheme.typography.bodyLarge)
+                    Text(strings.getString(R.string.ui_experiments), style = MaterialTheme.typography.bodyLarge)
                 }
                 Switch(
                     checked = experiments,
@@ -443,7 +460,7 @@ internal fun ConnectionSettingsScreen(
             }
         }
 
-        SettingsSection("关于") {
+        SettingsSection(strings.getString(R.string.ui_about)) {
             Text(
                 "AI-intoU 樱趣  ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 style = MaterialTheme.typography.bodyMedium,
@@ -451,18 +468,18 @@ internal fun ConnectionSettingsScreen(
             OutlinedButton(
                 onClick = onCheckUpdate,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("检查更新") }
+            ) { Text(strings.getString(R.string.ui_check_update)) }
             OutlinedButton(
                 onClick = {
                     onReplayOnboarding()
                     scope.launch { scroll.animateScrollTo(0) }
                 },
                 modifier = Modifier.fillMaxWidth().testTag("replay-onboarding"),
-            ) { Text("新手引导重放") }
+            ) { Text(strings.getString(R.string.ui_tutorial)) }
             OutlinedButton(
                 onClick = { openProjectPage(UpdateSources.REPO_PAGE) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("作者信息") }
+            ) { Text(strings.getString(R.string.ui_author)) }
         }
 
         // 新增：破坏性操作卡片（微微标红以示警告）
@@ -477,12 +494,12 @@ internal fun ConnectionSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "破坏性操作",
+                    strings.getString(R.string.ui_destructive),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
                 Text(
-                    "清除本机记录的操作日志、使用频率及波形播放统计，此操作无法撤销。",
+                    strings.getString(R.string.ui_erase_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -498,7 +515,7 @@ internal fun ConnectionSettingsScreen(
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.65f)),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("清除本机记录")
+                    Text(strings.getString(R.string.ui_erase))
                 }
             }
         }
@@ -515,6 +532,7 @@ internal fun McpCopyFieldRow(
     onClick: (() -> Unit)? = null,
     onCopy: () -> Unit,
 ) {
+    val strings = LocalContext.current
     Surface(
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -556,7 +574,7 @@ internal fun McpCopyFieldRow(
             ) {
                 Icon(
                     Icons.Outlined.ContentCopy,
-                    contentDescription = "复制 $label",
+                    contentDescription = strings.getString(R.string.ui_copy, label),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary,
                 )
@@ -567,17 +585,18 @@ internal fun McpCopyFieldRow(
 
 @Composable
 internal fun GlassStrengthSlider(background: PageBackground) {
-    TransparencySlider("毛玻璃强度", background.glassStrength, background::changeGlassStrength)
+    val strings = LocalContext.current
+    TransparencySlider(strings.getString(R.string.ui_frost), background.glassStrength, background::changeGlassStrength)
 }
 
 @Composable
-internal fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsSection(title: String, heading: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier = Modifier.frostedBackground(), shape = PageStyle.cardShape, color = MaterialTheme.colorScheme.surface.copy(alpha = LocalBubbleAlpha.current), tonalElevation = 1.dp) {
         Column(
             Modifier.fillMaxWidth().padding(PageStyle.cardPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, heading, style = MaterialTheme.typography.titleMedium)
             content()
         }
     }
@@ -591,6 +610,7 @@ internal fun SecretField(
     visible: Boolean,
     onToggleVisibility: () -> Unit,
 ) {
+    val strings = LocalContext.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
@@ -599,7 +619,7 @@ internal fun SecretField(
         leadingIcon = { Icon(Icons.Outlined.Lock, null) },
         trailingIcon = {
             IconButton(onClick = onToggleVisibility) {
-                Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) "隐藏" else "显示")
+                Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) strings.getString(R.string.ui_hidden) else strings.getString(R.string.ui_show))
             }
         },
         singleLine = true,

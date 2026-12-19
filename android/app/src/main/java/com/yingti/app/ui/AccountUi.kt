@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,32 +75,32 @@ fun rememberAccountActions(): AccountActions {
 /** Shown while [AccountActions.pendingRetry] is set. */
 @Composable
 fun SessionPasswordPrompt(actions: AccountActions, api: AccountApi) {
+    val strings = LocalContext.current
     if (actions.pendingRetry == null) return
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = actions::dismissPrompt,
-        title = { Text("请重新输入密码") },
+        title = { Text(strings.getString(R.string.ui_expired)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "登录已过期（24 小时有效）。输入「${api.username}」的密码继续；" +
-                        "在连接设置里勾选「记住密码」后会自动续期。",
+                    strings.getString(R.string.ui_renew, api.username),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 SecretField(
                     value = password,
                     onValueChange = { password = it },
-                    label = "密码",
+                    label = strings.getString(R.string.ui_password),
                     visible = visible,
                     onToggleVisibility = { visible = !visible },
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { actions.loginAndRetry(api, password) }, enabled = password.isNotBlank()) { Text("继续") }
+            TextButton(onClick = { actions.loginAndRetry(api, password) }, enabled = password.isNotBlank()) { Text(strings.getString(R.string.ui_continue_action)) }
         },
-        dismissButton = { TextButton(onClick = actions::dismissPrompt) { Text("取消") } },
+        dismissButton = { TextButton(onClick = actions::dismissPrompt) { Text(strings.getString(R.string.ui_cancel)) } },
     )
 }
 
@@ -111,15 +113,16 @@ fun SubPage(
     busy: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val strings = LocalContext.current
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("subpage-back")) { Icon(Icons.Outlined.ArrowBack, "返回") }
+            IconButton(onClick = onBack, modifier = Modifier.testTag("subpage-back")) { Icon(Icons.Outlined.ArrowBack, strings.getString(R.string.ui_back)) }
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp).weight(1f))
             if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            if (onRefresh != null) TextButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.testTag("subpage-refresh")) { Text("刷新", style = MaterialTheme.typography.labelLarge) }
+            if (onRefresh != null) TextButton(onClick = onRefresh, enabled = !busy, modifier = Modifier.testTag("subpage-refresh")) { Text(strings.getString(R.string.ui_refresh), style = MaterialTheme.typography.labelLarge) }
         }
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = PageStyle.margin, vertical = PageStyle.contentTop),
@@ -195,6 +198,7 @@ fun ConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val strings = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -204,6 +208,6 @@ fun ConfirmDialog(
                 Text(confirmLabel, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(strings.getString(R.string.ui_cancel)) } },
     )
 }

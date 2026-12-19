@@ -62,6 +62,9 @@ class AiAccessScreenTest {
         override suspend fun revokeInvite(id: String) {}
         override suspend fun users() = emptyList<UserInfo>()
         override suspend fun setUserActive(id: String, active: Boolean) {}
+        override suspend fun beginAuthenticator(password: String) = error("unused")
+        override suspend fun confirmAuthenticator(code: String) = error("unused")
+        override suspend fun issueTemporaryPassword(id: String) = error("unused")
         override suspend fun resetUserPassword(id: String, password: String) {}
     }
 

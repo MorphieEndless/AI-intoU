@@ -47,7 +47,8 @@ internal object ActivityCodec {
 class ActivityStore(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "activity-history.json"))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val changes = Channel<(ActivityHistory) -> ActivityHistory>(Channel.UNLIMITED)
+    private class Change(val receipt: CompletableDeferred<Boolean>? = null, val edit: (ActivityHistory) -> ActivityHistory)
+    private val changes = Channel<Change>(Channel.UNLIMITED)
     private val mutable = MutableStateFlow(ActivityHistory())
     val state = mutable.asStateFlow()
 
@@ -57,16 +58,22 @@ class ActivityStore(context: Context) {
             catch (_: java.io.FileNotFoundException) { ActivityHistory() }
             catch (_: Exception) { ActivityHistory(storageError = true) }
             for (change in changes) {
-                var next = change(mutable.value)
+                val receipts = mutableListOf<CompletableDeferred<Boolean>>()
+                fun apply(change: Change, state: ActivityHistory): ActivityHistory {
+                    change.receipt?.let(receipts::add)
+                    return change.edit(state)
+                }
+                var next = apply(change, mutable.value)
                 // A command generates several status transitions. Keep their order
                 // and usage counts, but avoid an fsync for every transition.
                 delay(50)
                 var drained = 0
                 while (drained < 127) {
                     val pending = changes.tryReceive().getOrNull() ?: break
-                    next = pending(next)
+                    next = apply(pending, next)
                     drained++
                 }
+                if (next === mutable.value && receipts.isEmpty()) continue
                 try {
                     val stream = file.startWrite()
                     try {
@@ -75,19 +82,32 @@ class ActivityStore(context: Context) {
                     } catch (e: Exception) { file.failWrite(stream); throw e }
                     mutable.value = next.copy(storageError = false)
                 } catch (_: Exception) { mutable.value = next.copy(storageError = true) }
+                receipts.forEach { it.complete(!mutable.value.storageError) }
             }
         }
     }
+    private fun enqueue(edit: (ActivityHistory) -> ActivityHistory) { changes.trySend(Change(edit = edit)) }
+    suspend fun snapshot(): ActivityHistory {
+        // Wait for startup and every event already queued, without rewriting a corrupt file.
+        val result = CompletableDeferred<ActivityHistory>()
+        changes.send(Change { result.complete(it); it })
+        return result.await()
+    }
+    suspend fun restore(days: Map<String, Int>, recording: Boolean) {
+        val receipt = CompletableDeferred<Boolean>()
+        changes.send(Change(receipt) { it.copy(days = days, recording = recording) })
+        check(receipt.await())
+    }
     fun begin(source: OperationSource, action: String): String {
         val event = OperationEvent(UUID.randomUUID().toString(), System.currentTimeMillis(), source, action.take(100))
-        changes.trySend { it.add(event) }
+        enqueue { it.add(event) }
         return event.id
     }
     fun update(id: String, status: OperationStatus, usage: Boolean = false) {
         val day = LocalDate.now()
-        changes.trySend { it.update(id, status, usage, day) }
+        enqueue { it.update(id, status, usage, day) }
     }
-    fun setRecording(enabled: Boolean) { changes.trySend { it.copy(recording = enabled) } }
-    fun clearEvents() { changes.trySend { it.clearEvents() } }
-    fun clear() { changes.trySend { it.clearAll() } }
+    fun setRecording(enabled: Boolean) { enqueue { it.copy(recording = enabled) } }
+    fun clearEvents() { enqueue { it.clearEvents() } }
+    fun clear() { enqueue { it.clearAll() } }
 }

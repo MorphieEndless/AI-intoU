@@ -67,7 +67,7 @@ bash deploy/setup-server.sh
 - SX589B 原生 BLE 直连：震动 0-10 档，吮吸 0-5 档 / 模式 1-8。吮吸协议是拿真机反复实测出来的
 - 命令类型：direct / pulse / wave / escalate / custom pattern，全部支持
 - 服务端带 safety governor（按强度和时长估算负荷并限流，不监测硬件温度），另有断线急停和心跳保活
-- App 用 EncryptedSharedPreferences 记住密码，提供 9 套换肤、深色模式和开发者 HEX 调试
+- App 用 EncryptedSharedPreferences 记住密码，提供 9 套换肤、系统深色模式和[本机协议调试、换机备份与账号恢复](docs/MIGRATION-AND-DEVICES.md)
 - 多用户：邀请码注册、账号隔离；手机 token / AI token 分开签发，可命名、可撤销；owner 有管理页和 CLI
 - CI 自动构建 APK，配好 secrets 后自动签名
 

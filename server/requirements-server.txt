@@ -17,3 +17,7 @@ sqlalchemy==2.0.54
 alembic==1.20.0
 # M2 identity core (centralised, validated configuration)
 pydantic-settings==2.15.0
+
+# Recovery-only authenticator and encrypted seed storage
+pyotp==2.9.0
+cryptography==51.0.1

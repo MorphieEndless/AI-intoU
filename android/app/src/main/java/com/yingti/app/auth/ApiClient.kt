@@ -238,6 +238,20 @@ class ApiClient(private val client: OkHttpClient = defaultClient()) {
         return id
     }
 
+    suspend fun serverVersion(base: String) = withContext(Dispatchers.IO) {
+        call("GET", base, "/health").optString("version").removePrefix("v").take(24)
+    }
+
+    suspend fun recover(config: ConnectionConfig, code: String, password: String) = withContext(Dispatchers.IO) {
+        config.validate(password)
+        call("POST", config.normalizedBaseUrl, "/auth/recover", body = JSONObject()
+            .put("username", config.username.trim()).put("code", code.trim()).put("new_password", password))
+        Unit
+    }
+
+    internal suspend fun adminPost(base: String, session: String, path: String, body: JSONObject) =
+        withContext(Dispatchers.IO) { runCatching { call("POST", base, "/api/admin/$path", session, body) } }
+
     private fun checkHealth(baseUrl: String) {
         val url = ConnectionConfig.resolveHttpPath(baseUrl, "/health")
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->

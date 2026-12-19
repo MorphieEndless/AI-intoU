@@ -69,6 +69,35 @@ class CommandDispatcherPauseTest {
             .put(JSONObject().put("duration_ms", 1000).put("vibrate", .5))
             .put(JSONObject().put("duration_ms", 1000).put("constrict", .6).put("constrict_mode", 3)))
 
+    @Test fun deviceSetupExcludesCommandsButKeepsEmergencyStopAndReleasesOnlyItsOwnSession() = runTest {
+        val dispatcher = CommandDispatcher(toy, backgroundScope, history)
+        var stops = 0
+        val owner: () -> Unit = { stops++ }
+        val other: () -> Unit = {}
+        assertTrue(RelayService.borrowBluetooth(owner))
+        try {
+            assertFalse(RelayService.borrowBluetooth(other))
+            RelayService.returnBluetooth(other)
+            val ack = dispatcher.dispatch(customPattern().put("request_id", "setup"))
+            assertFalse(ack.getBoolean("success"))
+            assertEquals("setup", ack.getString("request_id"))
+            assertTrue(toy.writes.isEmpty())
+            dispatcher.emergencyStop()
+            assertEquals(1, stops)
+        } finally {
+            RelayService.returnBluetooth(owner)
+        }
+        assertFalse(RelayService.testingDevice)
+        assertTrue(dispatcher.dispatch(customPattern()).getBoolean("success"))
+        runCurrent()
+        assertFalse(dispatcher.beginSetup {})
+        assertFalse(RelayService.borrowBluetooth(other))
+        dispatcher.pause()
+        assertFalse(RelayService.borrowBluetooth(other))
+        dispatcher.emergencyStop()
+        assertTrue(dispatcher.beginSetup {})
+    }
+
     @Test fun customPatternPauseFreezesTimelineAndResumeReappliesStep() = runTest {
         val dispatcher = CommandDispatcher(toy, backgroundScope, history) { testScheduler.currentTime * 1_000_000 }
         assertTrue(dispatcher.dispatch(customPattern(), OperationSource.PHONE).getBoolean("success"))

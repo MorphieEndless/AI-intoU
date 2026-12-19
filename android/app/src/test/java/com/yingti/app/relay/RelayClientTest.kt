@@ -13,6 +13,29 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class RelayClientTest {
+    @Test fun replacedPhoneStopsWithoutTakingTheConnectionBack() {
+        val server = MockWebServer()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val stopped = CountDownLatch(1)
+        server.enqueue(MockResponse().withWebSocketUpgrade(object : WebSocketListener() {
+            override fun onMessage(socket: WebSocket, text: String) {
+                socket.close(1000, "Replaced by new connection")
+            }
+        }))
+        server.start()
+        val commands = object : RelayCommands {
+            override suspend fun dispatch(command: JSONObject) = JSONObject()
+            override fun deviceList() = JSONObject()
+        }
+        val client = RelayClient(scope, commands) { stopped.countDown() }
+        try {
+            client.start(server.url("/").toString(), "test-credential")
+            assertTrue(stopped.await(5, TimeUnit.SECONDS))
+            assertNotNull(server.takeRequest(1, TimeUnit.SECONDS))
+            assertNull(server.takeRequest(2600, TimeUnit.MILLISECONDS))
+        } finally { client.stop(); scope.cancel(); server.shutdown() }
+    }
+
     @Test fun commandsExecuteInArrivalOrder() {
         val server = MockWebServer()
         val received = Collections.synchronizedList(mutableListOf<Int>())

@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -55,6 +57,7 @@ fun PatternLibraryScreen(
     libraryApi: LibraryApi? = null, repository: PatternLibraryRepository? = null,
     paused: Boolean = false, onPause: () -> Unit = {}, onResume: () -> Unit = {},
 ) {
+    val strings = LocalContext.current
     val repo = repository ?: remember(config, libraryApi) { PatternLibraryRepository({ libraryApi ?: PatternApi(it) }) }
     val scope = rememberCoroutineScope()
     val state by repo.state.collectAsState()
@@ -93,7 +96,7 @@ fun PatternLibraryScreen(
                     repo.removeLocal(id)
                 }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { actionError = e.message ?: "保存失败，请重试" }
+            catch (e: Exception) { actionError = e.message ?: strings.getString(R.string.ui_failed_save) }
             finally { busy = busy - id }
         }
     }
@@ -103,17 +106,17 @@ fun PatternLibraryScreen(
         busy = busy + p.id
         scope.launch {
             try {
-                val command = playbackCommand((repo.api ?: error("波形库未绑定")).get(p.id))
+                val command = playbackCommand((repo.api ?: error(strings.getString(R.string.ui_library_unbound))).get(p.id))
                 // The service independently validates and publishes actual execution state.
                 onPlay(command)
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { actionError = e.message ?: "无法重放波形" }
+            catch (e: Exception) { actionError = e.message ?: strings.getString(R.string.ui_cannot_replay) }
             finally { busy = busy - p.id }
         }
     }
-    TabPage("波形库", actions = {
+    TabPage(strings.getString(R.string.ui_waves), actions = {
         HeaderAction(
-            "刷新", Modifier.semantics { contentDescription = "刷新波形库" }, enabled = !loading,
+            strings.getString(R.string.ui_refresh), Modifier.semantics { contentDescription = strings.getString(R.string.ui_wave_refresh) }, enabled = !loading,
         ) { scope.launch { repo.refresh() } }
     }) {
         Box(Modifier.fillMaxSize()) {
@@ -132,7 +135,7 @@ fun PatternLibraryScreen(
                             .testTag("wave-search"),
                         placeholder = {
                             Text(
-                                text = "搜索名字或备注",
+                                text = strings.getString(R.string.ui_search),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             )
@@ -143,7 +146,7 @@ fun PatternLibraryScreen(
                         trailingIcon = if (queryText.isNotEmpty()) {
                             {
                                 IconButton(onClick = { queryText = "" }) {
-                                    Icon(Icons.Outlined.Close, "清空搜索", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Icon(Icons.Outlined.Close, strings.getString(R.string.ui_clear_search), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         } else null,
@@ -170,14 +173,14 @@ fun PatternLibraryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            text = if (state.query.isNotBlank()) "没有找到这段波形" else if (filter == "favorites") "收藏夹还空着" else "还没有标记喜欢的波形",
+                            text = if (state.query.isNotBlank()) strings.getString(R.string.ui_missing) else if (filter == "favorites") strings.getString(R.string.ui_empty_favorites) else strings.getString(R.string.ui_empty_likes),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = if (state.query.isNotBlank()) "也可以搜索你留下的备注" else if (filter == "favorites") "点亮星星，下次就能直接找到" else "点亮爱心，让 AI 了解你的节奏偏好",
+                            text = if (state.query.isNotBlank()) strings.getString(R.string.ui_search_notes) else if (filter == "favorites") strings.getString(R.string.ui_star_hint) else strings.getString(R.string.ui_heart_hint),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -206,7 +209,7 @@ fun PatternLibraryScreen(
                         onClick = { scope.launch { repo.refresh(more = true) } },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("加载更多（${patterns.size} / $total）", style = MaterialTheme.typography.labelLarge)
+                        Text("${strings.getString(R.string.ui_load_more)}（${patterns.size} / $total）", style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 item { Spacer(Modifier.height(48.dp)) }
@@ -245,15 +248,15 @@ fun PatternLibraryScreen(
     deleting?.let { p ->
         AlertDialog(
             onDismissRequest = { if (p.id !in busy) deleting = null },
-            title = { Text("删除“${p.name}”？", style = MaterialTheme.typography.titleLarge) },
-            text = { Text(if (p.id == playingId) "正在重放，请先停止后再删除。" else "从你的波形库中删除，短时间内可以撤销。", style = MaterialTheme.typography.bodyMedium) },
+            title = { Text(strings.getString(R.string.ui_delete_name, p.name), style = MaterialTheme.typography.titleLarge) },
+            text = { Text(if (p.id == playingId) strings.getString(R.string.ui_stop_first) else strings.getString(R.string.ui_delete_hint), style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
                 TextButton(
                     enabled = p.id !in busy && p.id != playingId,
                     onClick = {
                         busy = busy + p.id
                         scope.launch {
-                            val event = history.begin(OperationSource.PHONE, "删除云端波形")
+                            val event = history.begin(OperationSource.PHONE, strings.getString(R.string.ui_cloud_delete))
                             try {
                                 val index = repo.delete(p.id)
                                 history.update(event, OperationStatus.DONE)
@@ -261,18 +264,18 @@ fun PatternLibraryScreen(
                                 val id = p.id
                                 // UI offer is shorter than the server's six-second deadline.
                                 scope.launch { delay(5000); if (undoId == id) { undoId = null; snackbar.currentSnackbarData?.dismiss() } }
-                                if (snackbar.showSnackbar("已删除“${p.name}”", "撤销", duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed && undoId == id) {
+                                if (snackbar.showSnackbar(strings.getString(R.string.ui_deleted, p.name), strings.getString(R.string.ui_undo), duration = SnackbarDuration.Indefinite) == SnackbarResult.ActionPerformed && undoId == id) {
                                     try { repo.restore(id, index); undoId = null }
                                     catch (e: CancellationException) { throw e }
-                                    catch (e: Exception) { actionError = e.message ?: "无法撤销删除" }
+                                    catch (e: Exception) { actionError = e.message ?: strings.getString(R.string.ui_undo_error) }
                                 }
                             } catch (e: CancellationException) { history.update(event, OperationStatus.INTERRUPTED); throw e }
-                            catch (e: Exception) { history.update(event, OperationStatus.FAILED); actionError = e.message ?: "删除失败"; deleting = null }
+                            catch (e: Exception) { history.update(event, OperationStatus.FAILED); actionError = e.message ?: strings.getString(R.string.ui_delete_error); deleting = null }
                             finally { busy = busy - p.id }
                         }
                     },
                 ) {
-                    Text("删除", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
+                    Text(strings.getString(R.string.ui_delete), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge)
                 }
             },
             dismissButton = {
@@ -280,7 +283,7 @@ fun PatternLibraryScreen(
                     enabled = p.id !in busy,
                     onClick = { deleting = null },
                 ) {
-                    Text("取消", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.getString(R.string.ui_cancel), style = MaterialTheme.typography.labelLarge)
                 }
             },
         )
@@ -289,8 +292,9 @@ fun PatternLibraryScreen(
 
 @Composable
 internal fun LibraryFilters(selected: String, onSelect: (String) -> Unit) {
+    val strings = LocalContext.current
     val items = remember {
-        listOf("all" to "全部", "liked" to "喜欢", "favorites" to "收藏")
+        listOf("all" to strings.getString(R.string.ui_all), "liked" to strings.getString(R.string.ui_like), "favorites" to strings.getString(R.string.ui_favorite))
     }
     val selectedIndex = when (selected) {
         "liked" -> 1
@@ -384,6 +388,7 @@ internal fun LibraryFilters(selected: String, onSelect: (String) -> Unit) {
 
 @Composable
 internal fun PreferenceMarks(p: PatternDefinition, busy: Boolean, onLike: () -> Unit, onFavorite: () -> Unit) {
+    val strings = LocalContext.current
     val dark = MaterialTheme.colorScheme.surface.luminance() < .5f
     val gemini = LocalYingtiPaletteKey.current == "gemini"
     val heart = when { gemini && dark -> Color(0xFFFF85B2); gemini -> Color(0xFFE84D8A); dark -> Color(0xFFFF7597); else -> Color(0xFFDE3B5C) }
@@ -399,7 +404,7 @@ internal fun PreferenceMarks(p: PatternDefinition, busy: Boolean, onLike: () -> 
                 ),
                 label = "preference-pop",
             )
-            val name = if (liked) "喜欢" else "收藏"
+            val name = if (liked) strings.getString(R.string.ui_like) else strings.getString(R.string.ui_favorite)
             IconButton(
                 onClick = if (liked) onLike else onFavorite,
                 enabled = !busy,
@@ -407,8 +412,8 @@ internal fun PreferenceMarks(p: PatternDefinition, busy: Boolean, onLike: () -> 
                     .size(44.dp)
                     .testTag("${if (liked) "like" else "favorite"}-${p.id}")
                     .semantics {
-                        stateDescription = if (active) "已$name" else "未$name"
-                        contentDescription = "${if (active) "取消" else ""}$name ${p.name}"
+                        stateDescription = if (active) strings.getString(R.string.ui_checked, name) else strings.getString(R.string.ui_unchecked, name)
+                        contentDescription = "${if (active) strings.getString(R.string.ui_cancel) else ""}$name ${p.name}"
                     },
             ) {
                 Icon(
@@ -429,6 +434,7 @@ internal fun PatternCard(
     onLike: () -> Unit, onFavorite: () -> Unit, onPlay: () -> Unit, onStop: () -> Unit,
     onDetail: () -> Unit, onDelete: () -> Unit, onEditNote: () -> Unit,
 ) {
+    val strings = LocalContext.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -484,7 +490,7 @@ internal fun PatternCard(
                     )
                 } else {
                     Text(
-                        text = "+ 添加备注",
+                        text = strings.getString(R.string.ui_add_note),
                         modifier = Modifier
                             .clickable(onClick = onEditNote)
                             .testTag("add-note-${p.id}"),
@@ -509,11 +515,11 @@ internal fun PatternCard(
                 ) {
                     Icon(if (playing && !paused) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (playing) { if (paused) "继续" else "暂停" } else "重放", style = MaterialTheme.typography.labelLarge)
+                    Text(if (playing) { if (paused) strings.getString(R.string.ui_continue_action) else strings.getString(R.string.ui_pause) } else strings.getString(R.string.ui_replay), style = MaterialTheme.typography.labelLarge)
                 }
                 if (playing) {
                     IconButton(onClick = onStop, modifier = Modifier.size(40.dp).testTag("stop-${p.id}")) {
-                        Icon(Icons.Filled.Stop, "停止重放", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
+                        Icon(Icons.Filled.Stop, strings.getString(R.string.ui_stop_play), Modifier.size(20.dp), tint = MaterialTheme.colorScheme.error)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -522,7 +528,7 @@ internal fun PatternCard(
                     modifier = Modifier.testTag("detail-${p.id}"),
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) {
-                    Text("详情", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.getString(R.string.ui_details), style = MaterialTheme.typography.labelLarge)
                 }
                 TextButton(
                     onClick = onDelete,
@@ -531,7 +537,7 @@ internal fun PatternCard(
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                 ) {
-                    Text("删除", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.getString(R.string.ui_delete), style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -546,6 +552,7 @@ private fun PatternDetailSheet(
     onClose: () -> Unit, onLike: () -> Unit, onFavorite: () -> Unit,
     onSave: (JSONObject, () -> Unit) -> Unit, onPlay: () -> Unit, onStop: () -> Unit,
 ) {
+    val strings = LocalContext.current
     var note by remember(p.id) { mutableStateOf(p.description) }
     var savedNote by remember(p.id) { mutableStateOf(p.description) }
     var draftRepeat by remember(p.id) { mutableIntStateOf(p.repeat) }
@@ -601,11 +608,11 @@ private fun PatternDetailSheet(
                 )
                 PreferenceMarks(p, busy, onLike, onFavorite)
                 IconButton(onClick = { close() }, enabled = !busy, modifier = Modifier.testTag("close-detail")) {
-                    Icon(Icons.Outlined.Close, "关闭详情")
+                    Icon(Icons.Outlined.Close, strings.getString(R.string.ui_close_details))
                 }
             }
             Text(
-                text = "${secondsLabel(p.totalMs)} 秒 · ${if (p.hasChannel("vibrate") && p.hasChannel("constrict")) "双通道波形" else if (p.hasChannel("constrict")) "吮吸波形" else "震动波形"}",
+                text = "${secondsLabel(p.totalMs)} ${strings.getString(R.string.ui_seconds)} · ${if (p.hasChannel("vibrate") && p.hasChannel("constrict")) strings.getString(R.string.ui_dual) else if (p.hasChannel("constrict")) strings.getString(R.string.ui_suction_wave) else strings.getString(R.string.ui_vibration_wave)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -614,14 +621,14 @@ private fun PatternDetailSheet(
             Spacer(Modifier.height(22.dp))
             if (!p.builtin) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("循环轮数", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(strings.getString(R.string.ui_repeat_count), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
                     IconButton(
                         onClick = { if (draftRepeat > 1) { draftRepeat--; saved = false } },
                         enabled = draftRepeat > 1,
                         modifier = Modifier.testTag("repeat-minus"),
                     ) {
-                        Icon(Icons.Outlined.Remove, "减少轮数")
+                        Icon(Icons.Outlined.Remove, strings.getString(R.string.ui_decrease))
                     }
                     Text("$draftRepeat", modifier = Modifier.testTag("repeat-value"), style = MaterialTheme.typography.titleMedium)
                     IconButton(
@@ -629,7 +636,7 @@ private fun PatternDetailSheet(
                         enabled = draftRepeat < maxRepeat,
                         modifier = Modifier.testTag("repeat-plus"),
                     ) {
-                        Icon(Icons.Outlined.Add, "增加轮数")
+                        Icon(Icons.Outlined.Add, strings.getString(R.string.ui_increase_count))
                     }
                     TextButton(
                         onClick = {
@@ -640,24 +647,24 @@ private fun PatternDetailSheet(
                         enabled = repeatDirty && !busy,
                         modifier = Modifier.testTag("save-repeat"),
                     ) {
-                        Text("保存", style = MaterialTheme.typography.labelLarge)
+                        Text(strings.getString(R.string.ui_save), style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 Text(
-                    text = "${secondsLabel(p.oneMs)}秒 × $draftRepeat = ${secondsLabel(p.oneMs * draftRepeat)}秒",
+                    text = "${secondsLabel(p.oneMs)}${strings.getString(R.string.ui_seconds)} × $draftRepeat = ${secondsLabel(p.oneMs * draftRepeat)}${strings.getString(R.string.ui_seconds)}",
                     modifier = Modifier.testTag("repeat-summary"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (draftRepeat == maxRepeat && maxRepeat < 60) {
-                    Text("已达 10 分钟上限", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(strings.getString(R.string.ui_cap), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(16.dp))
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("波形备注", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(strings.getString(R.string.ui_note), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                Text("AI 可选择添加，你也可以在这里修改", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.ui_note_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(8.dp))
             Surface(
@@ -675,7 +682,7 @@ private fun PatternDetailSheet(
                             .testTag("wave-note"),
                         placeholder = {
                             Text(
-                                text = "点击输入这段波形的备注",
+                                text = strings.getString(R.string.ui_note_input),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                             )
@@ -697,7 +704,7 @@ private fun PatternDetailSheet(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (saved) Text("已保存", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                        if (saved) Text(strings.getString(R.string.ui_saved), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
                         IconButton(
                             onClick = {
                                 onSave(JSONObject().put("description", note)) {
@@ -707,7 +714,7 @@ private fun PatternDetailSheet(
                             enabled = noteDirty && !busy,
                             modifier = Modifier.testTag("save-note"),
                         ) {
-                            Icon(Icons.Outlined.Save, "保存备注", Modifier.size(20.dp))
+                            Icon(Icons.Outlined.Save, strings.getString(R.string.ui_save_note), Modifier.size(20.dp))
                         }
                     }
                 }
@@ -727,7 +734,7 @@ private fun PatternDetailSheet(
                 )
             }
             HorizontalDivider(Modifier.padding(vertical = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
-            Text("步骤与档位", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(strings.getString(R.string.ui_steps), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth()) {
                 for (raw in listOf(false, true)) {
@@ -738,15 +745,15 @@ private fun PatternDetailSheet(
                             containerColor = if (command == raw) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         ),
                     ) {
-                        Text(if (raw) "指令值示意" else "节奏示意", style = MaterialTheme.typography.labelLarge)
+                        Text(if (raw) strings.getString(R.string.ui_commands) else strings.getString(R.string.ui_rhythms), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                Text("时长", Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("震动档位", Modifier.weight(1.4f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("吮吸", Modifier.weight(1.4f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.ui_duration), Modifier.weight(.7f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.ui_level), Modifier.weight(1.4f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(strings.getString(R.string.ui_suction), Modifier.weight(1.4f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             p.steps.forEach { step ->
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f))
@@ -759,14 +766,14 @@ private fun PatternDetailSheet(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        text = if (step.constrict == 0.0) "停止" else if (command) "${step.constrict} · 模式 ${step.mode}" else "${kotlin.math.round(step.constrict * 5).toInt()}/5 · ${WaveformGeometry.suctionNames[step.mode]}",
+                        text = if (step.constrict == 0.0) strings.getString(R.string.ui_stop) else if (command) "${step.constrict} · ${strings.getString(R.string.ui_mode)} ${step.mode}" else "${kotlin.math.round(step.constrict * 5).toInt()}/5 · ${strings.statusText(WaveformGeometry.suctionNames[step.mode].orEmpty())}",
                         modifier = Modifier.weight(1.4f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
             }
             if (!connected && !playing) {
-                Text("设备未连接，暂不能重放。", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+                Text(strings.getString(R.string.ui_no_device), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
             }
             Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
@@ -775,12 +782,12 @@ private fun PatternDetailSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text(if (playing) { if (paused) "继续播放" else "暂停" } else "重放", style = MaterialTheme.typography.labelLarge)
+                    Text(if (playing) { if (paused) strings.getString(R.string.ui_resume) else strings.getString(R.string.ui_pause) } else strings.getString(R.string.ui_replay), style = MaterialTheme.typography.labelLarge)
                 }
                 if (playing) {
                     Spacer(Modifier.width(10.dp))
                     OutlinedButton(onClick = onStop, modifier = Modifier.testTag("detail-stop"), shape = RoundedCornerShape(16.dp)) {
-                        Text("停止", style = MaterialTheme.typography.labelLarge)
+                        Text(strings.getString(R.string.ui_stop), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -788,20 +795,20 @@ private fun PatternDetailSheet(
     }
     if (unsaved) AlertDialog(
         onDismissRequest = { if (!busy) unsaved = false },
-        title = { Text("未保存", style = MaterialTheme.typography.titleLarge) },
-        text = { Text("还有未保存的修改。", style = MaterialTheme.typography.bodyMedium) },
+        title = { Text(strings.getString(R.string.ui_unsaved), style = MaterialTheme.typography.titleLarge) },
+        text = { Text(strings.getString(R.string.ui_changes), style = MaterialTheme.typography.bodyMedium) },
         confirmButton = {
             TextButton(enabled = !busy, onClick = { save(closeAfter = true) }) {
-                Text("保存并关闭", style = MaterialTheme.typography.labelLarge)
+                Text(strings.getString(R.string.ui_save_close), style = MaterialTheme.typography.labelLarge)
             }
         },
         dismissButton = {
             Row {
                 TextButton(enabled = !busy, onClick = { unsaved = false }) {
-                    Text("继续编辑", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.getString(R.string.ui_edit_more), style = MaterialTheme.typography.labelLarge)
                 }
                 TextButton(enabled = !busy, onClick = { note = savedNote; draftRepeat = savedRepeat; unsaved = false; onClose() }) {
-                    Text("放弃修改", style = MaterialTheme.typography.labelLarge)
+                    Text(strings.getString(R.string.ui_discard), style = MaterialTheme.typography.labelLarge)
                 }
             }
         },

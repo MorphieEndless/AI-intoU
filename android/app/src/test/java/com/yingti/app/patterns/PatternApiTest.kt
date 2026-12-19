@@ -25,6 +25,24 @@ class PatternApiTest {
             try { playbackCommand(value); fail("invalid waveform accepted") } catch (_: IllegalArgumentException) { }
         }
     }
+    @Test fun archiveRequestsUseOnlyTheSelectedServerAndCredential() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse().setBody("""{"version":1,"patterns":[]}"""))
+            server.enqueue(MockResponse().setBody("""{"added":0}"""))
+            val api = PatternApi(ConnectionConfig(server.url("/bridge").toString(), token = "test-only-token"))
+            val archive = api.exportLibrary()
+            api.importLibrary(archive)
+            for (method in listOf("GET", "POST")) {
+                val req = server.takeRequest()
+                assertEquals(method, req.method)
+                assertEquals("/bridge/patterns/transfer/archive", req.path)
+                assertEquals("Bearer test-only-token", req.getHeader("Authorization"))
+                assertFalse(req.body.readUtf8().contains("test-only-token"))
+            }
+        }
+    }
+
     @Test fun listUsesSavedServerPrefixAndAuthorization() = runBlocking {
         val server = MockWebServer()
         server.start()

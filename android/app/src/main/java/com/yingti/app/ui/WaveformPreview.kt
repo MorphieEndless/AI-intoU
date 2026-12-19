@@ -1,5 +1,7 @@
 package com.yingti.app.ui
 
+import com.yingti.app.R
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -55,6 +57,7 @@ internal fun waveformChannelColors(): Pair<Color, Color> {
 /** Pure drawing: never rewrites steps or emits commands. Long charts share a 10dp/s scale. */
 @Composable
 internal fun WaveformPreview(pattern: PatternDefinition, command: Boolean = false, progress: Float? = null) {
+    val strings = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val (primary, suction) = waveformChannelColors()
     val grid = colors.onSurfaceVariant.copy(alpha = .10f)
@@ -158,7 +161,7 @@ internal fun WaveformPreview(pattern: PatternDefinition, command: Boolean = fals
                         drawLine(if (channel == "vibrate") primary else suction, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.dp.toPx(), StrokeCap.Round)
                     }
                     Text(
-                        text = if (channel == "vibrate") "震动" else "吮吸",
+                        text = if (channel == "vibrate") strings.getString(R.string.ui_vibration) else strings.getString(R.string.ui_suction),
                         color = muted,
                         style = MaterialTheme.typography.labelSmall,
                     )
