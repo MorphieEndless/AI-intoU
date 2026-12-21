@@ -10,7 +10,7 @@
 你（聊天/Agent 客户端）
    │  说一句"帮我打开玩具，慢慢来"
    ▼
-AI Agent（RikkaHub / Claude / 任意 MCP 客户端）
+AI Agent（RikkaHub / Cherry Studio / 其他支持 Streamable HTTP 的 MCP 客户端）
    │  MCP（HTTPS / JSON-RPC）
    ▼
 AI-intoU Server（可跑在任何 VPS / NAS / 家里的机器上）
