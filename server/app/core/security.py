@@ -6,10 +6,9 @@ Every request walks through `resolve_principal()`:
      row, provided the hash matches, the token is neither revoked nor
      expired and its owner is active.
   2. a short-lived session JWT (issued by password login, Web/CLI only).
-  3. neither → `None`, and the caller answers 401. There is no third path.
+  3. MCP only: a short-lived ChatGPT grant bound to an active agent token.
 
-Static bearer tokens, the sole-phone fallback and OAuth are gone for good
-(01-product.md D1/D4) — nothing here can resurrect them.
+No static bearer tokens or sole-phone fallback (01-product.md D1/D4).
 
 Token plaintext format: `aiu_<kind>_<32 url-safe characters>`. Only the
 SHA-256 hash and a 12-character display prefix are ever persisted, so the
@@ -20,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import re
 import secrets
+import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
@@ -28,7 +28,7 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.db import session_scope
-from app.models import ApiToken, User
+from app.models import ApiToken, ChatGPTGrant, User
 from app.models.base import utcnow_iso
 
 TOKEN_PREFIX = "aiu"
@@ -192,6 +192,10 @@ def verify_session_token(token: str | None) -> Principal | None:
 
 def _principal_from_hash(session, digest: str, *, touch: bool) -> Principal | None:
     row = session.scalar(select(ApiToken).where(ApiToken.token_hash == digest))
+    return _token_principal(session, row, touch=touch)
+
+
+def _token_principal(session, row: ApiToken | None, *, touch: bool) -> Principal | None:
     if row is None or not row.is_active:
         return None
     owner = session.get(User, row.user_id)
@@ -210,6 +214,16 @@ def _principal_from_hash(session, digest: str, *, touch: bool) -> Principal | No
         label=row.name,
         username=owner.username,
     )
+
+
+def can_delegate(principal: Principal | None) -> bool:
+    return (principal is not None and principal.kind == "agent"
+            and principal.has_scope("control") and principal.has_scope("status"))
+
+
+def delegated_agent(session, agent_id: str, *, touch: bool = False) -> Principal | None:
+    principal = _token_principal(session, session.get(ApiToken, agent_id), touch=touch)
+    return principal if can_delegate(principal) else None
 
 
 def lookup_api_token(
@@ -237,6 +251,7 @@ def resolve_principal(
     *,
     session=None,
     touch: bool = True,
+    mcp: bool = False,
 ) -> Principal | None:
     """THE authentication resolver (§5). One implementation, every entry point.
 
@@ -246,6 +261,21 @@ def resolve_principal(
     credential = extract_bearer(authorization)
     if not credential:
         return None
+    if mcp and settings.CHATGPT_ISSUER and credential.startswith("aiu_oauth_"):
+        def lookup(s):
+            now = int(time.time())
+            grant = s.scalar(select(ChatGPTGrant).where(
+                ChatGPTGrant.access_hash == hash_api_token(credential),
+                ChatGPTGrant.resource == settings.CHATGPT_ISSUER + "/mcp",
+                ChatGPTGrant.access_until > now,
+                ChatGPTGrant.expires_at > now,
+            ))
+            return delegated_agent(s, grant.agent_id, touch=touch) if grant else None
+
+        if session is not None:
+            return lookup(session)
+        with session_scope() as s:
+            return lookup(s)
     return resolve_credential(credential, session=session, touch=touch)
 
 
