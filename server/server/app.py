@@ -12,7 +12,7 @@ Every credential goes through the single resolver
   · POST /mcp      agent token (or a session credential)
   · WS /ws/phone   phone token only
   · REST /api/*    session credential (see app.api)
-There is no static token, no sole-phone fallback and no OAuth (M2b).
+ChatGPT may delegate an agent token to MCP if OAuth is enabled.
 """
 from __future__ import annotations
 import asyncio
@@ -25,7 +25,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSoc
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import accounts_router, admin_router
+from app.api import accounts_router, admin_router, chatgpt
 from app.api.deps import require
 from app.config import removed_settings_present
 from app.core.security import describe_credential, extract_bearer, resolve_credential, resolve_principal
@@ -87,6 +87,7 @@ app.add_middleware(
 app.include_router(accounts_router)
 app.include_router(admin_router)
 app.include_router(pattern_router)
+app.include_router(chatgpt.router)
 
 
 def _get_ip(request: Request) -> str:
@@ -103,7 +104,7 @@ def _get_ip(request: Request) -> str:
 #   - POST: JSON-RPC requests from client
 #   - GET: SSE stream for server-to-client notifications (kept open)
 #   - Mcp-Session-Id header for session tracking
-#   - Authless mode for claude.ai connector, Bearer token for Claude Desktop
+#   - Bearer authentication, optionally with ChatGPT OAuth discovery
 # ════════════════════════════════════════════════════════════════════════
 
 MCP_AUTH_HELP = (
@@ -115,7 +116,7 @@ MCP_AUTH_HELP = (
 async def _resolve_mcp_user(request: Request) -> tuple[dict | None, str]:
     """Agent token (or a person's session). Returns (user, rejection message)."""
     header = request.headers.get("Authorization", "")
-    principal = await asyncio.to_thread(resolve_principal, header)
+    principal = await asyncio.to_thread(resolve_principal, header, mcp=True)
     if principal is None:
         return None, MCP_AUTH_HELP
     if not principal.allows(("agent",), allow_session=True):
@@ -156,10 +157,12 @@ async def mcp_endpoint(request: Request):
     # Resolve user — every request carries its own credential
     user, rejection = await _resolve_mcp_user(request)
     if not user:
-        await ip_tracker.record_failure(ip)
+        # An unauthenticated discovery probe is expected from OAuth clients.
+        if not config.settings.CHATGPT_ISSUER or request.headers.get("authorization"):
+            await ip_tracker.record_failure(ip)
         return JSONResponse(
             {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32000, "message": rejection}},
-            status_code=401,
+            status_code=401, headers=chatgpt.challenge_headers(),
         )
 
     # Rate limit per user for commands

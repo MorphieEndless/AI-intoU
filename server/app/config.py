@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, HttpUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR = Path(__file__).resolve().parent.parent  # server/
@@ -46,6 +46,7 @@ class Settings(BaseSettings):
     # Lifetime of the session credential a person gets from password login
     # (App account pages, CLI). Machines use API tokens instead (§5).
     SESSION_TOKEN_TTL_HOURS: int = 24
+    CHATGPT_ISSUER: str = ""  # empty disables OAuth, including discovery
     # Closed by default (D5): newcomers register with an invite code.
     REGISTRATION_OPEN: bool = False
 
@@ -94,6 +95,12 @@ def validate(target: Settings | None = None) -> None:
             "SB_SECRET_KEY is not set. Generate one with: "
             "python -c \"import secrets; print(secrets.token_hex(32))\""
         )
+    if s.CHATGPT_ISSUER:
+        url = HttpUrl(s.CHATGPT_ISSUER)
+        if (url.scheme != "https" or url.username or url.password or url.path != "/"
+                or url.query is not None or url.fragment is not None
+                or str(url) != s.CHATGPT_ISSUER + "/"):
+            raise RuntimeError("SB_CHATGPT_ISSUER must be an HTTPS origin without a trailing slash")
     if not 0 < s.PORT < 65536:
         raise RuntimeError(f"SB_PORT must be 1-65535, got {s.PORT}")
 

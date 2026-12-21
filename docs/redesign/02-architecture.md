@@ -7,7 +7,7 @@
 
 1. **一个身份系统**：全系统只有一套用户与令牌模型（见 §4）。禁止再造
    平行认证、假用户、未认证后门。sole-phone fallback 永久删除，
-   OAuth 模块本期移除（见 01-product.md D4）。
+   ChatGPT 授权只委托现有 agent token（见 01-product.md D4）。
 2. **状态只许有两个家**：持久化状态进数据库（经 SQLAlchemy 模型），
    运行时状态进内存注册表（registry / governor）。不存在第三个地方
    （禁止 JSON 文件存储业务数据、禁止配置文件里塞运行时数据）。
@@ -111,7 +111,7 @@ patterns(
 safety_config( ... 维持现状结构 ... )
 ```
 
-OAuth 相关表**不再创建**；旧 OAuth 库文件随迁移废弃（见 01-product.md D4）。
+同库 chatgpt_grants 仅关联 api_tokens.id，旧 OAuth 库文件随迁移废弃（见 01-product.md D4）。
 
 Token 本体格式：`aiu_<kind>_<32 位 urlsafe 随机>`。
 只存 `sha256` 哈希与 `prefix`；**完整 token 只在创建时展示一次**。
@@ -125,7 +125,8 @@ Token 本体格式：`aiu_<kind>_<32 位 urlsafe 随机>`。
 唯一认证解析器（core/security.py::resolve_principal）
   │  1. Authorization: Bearer aiu_***  → 查 api_tokens（哈希匹配、未撤销、未过期）
   │  2. 短期会话 JWT（账号密码登录签发，仅用于 Web/CLI，24h）
-  │  3. 都不存在 → 401。没有第三条路。
+  │  3. ChatGPT MCP 访问令牌 → 核对授权，再按 1 校验对应 agent 及账号。
+  │  4. 未通过 → 401。
   ▼
 Principal(user_id, token_kind, scopes)
   │
@@ -138,7 +139,7 @@ scope 检查：control=发指令 / status=读状态 / config=改安全配置
 ```
 
 被删除的旧机制：静态 Bearer Token、sole-phone fallback、`REQUIRE_MCP_AUTH`、
-OAuth 全家桶。MCP session 表增加 TTL（默认 24h，随请求滑动续期）。
+旧 OAuth 全家桶。MCP session 表增加 TTL（默认 24h，随请求滑动续期）。
 
 ## 6. 运行时与协议
 
@@ -199,6 +200,7 @@ CLI 命令集：`create-user` / `reset-password` / `create-token` /
 | 2026-09-22 | M2 拆分为 M2a（身份/令牌内核，零行为变更）与 M2b（接线 + 删除旧机制 + 客户端同步） | 内核可以单独评审、单独回滚；删除动作必须与安卓侧同版上线，混在一个 PR 里就无法独立回滚 |
 | 2026-09-22 | WS `/ws/phone` 严格执行 §5（仅 `kind='phone'`），安卓 App 在同一里程碑改为登录后经 `POST /api/tokens` 领取 phone token | 现状 App 的账号模式把会话 JWT 兼作中继凭证；只改服务端会当场打断在用客户端，违反铁律 5。两端同版交付，不引入过渡开关（那会是又一条平行认证路径） |
 | 2026-09-22 | 配置迁入 `app/config.py`（pydantic-settings）；`server/config.py` 降为只读别名层；开发默认库路径统一为 `server/signal_bridge.db` | 落地 §3 技术选型；此前 legacy 默认路径与 M1 的 `alembic/env.py`、`app/db.py` 默认值互相矛盾（真实部署一律显式设置 `SB_DB_PATH`，Dockerfile 与 .env 都是这么做的）。附带的有意变更：非法 `SB_*` 值改为启动即拒，这正是集中校验的意义 |
+| 2026-12-21 | 可选 ChatGPT OAuth，固定公开客户端与回调，授权记录入主库 | 仅在 MCP 接受短期访问令牌。父 token 过期、撤销或账号停用后立即拒绝访问及续期。 |
 
 ### ADR 2026-09-30 — Compatibility and relay performance tranche
 
