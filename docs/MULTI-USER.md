@@ -36,7 +36,7 @@ App 设置页顶部有「三步开始使用」引导卡，照着做就行：
    - 到「玩具」页扫描并连接设备
 3. **接入 AI**
    - 注册成功后 App 会自动跳到「AI 接入」，以后也可以从设置页进入
-   - 新建 → 选平台（RikkaHub / Cherry Studio / Claude Desktop / 其他）
+   - 新建 → 选择与客户端对应的平台。RikkaHub、Cherry Studio 可直接使用 MCP URL 和请求头。其他支持 Streamable HTTP 的客户端选「其他」。仅支持本地进程的 Claude Desktop 可使用同名预设生成桥接配置。
    - 结果**只显示一次**，可以复制完整 JSON，也可以分别复制 MCP URL 和 `Authorization: Bearer aiu_agent_…`
    - 粘贴到 AI 客户端，再让 AI 调一次 `list_devices` 验证
 
